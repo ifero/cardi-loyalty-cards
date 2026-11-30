@@ -67,16 +67,33 @@ Everything else is held constant, verified from the run logs themselves:
   `:react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a]` and
   `:react-native-worklets:configureCMakeRelWithDebInfo[arm64-v8a]`.
 
-### The control: the same image, the same commit, a different JVM
+### The controls: the same image, the same commit, a different JDK
 
-`wear-os-build.yml` runs on the same `ubuntu-latest` image and, on the **same commit**
-`717a8ba`, it passes:
+Two controls, both on `ubuntu-26.04`, both green, both with JDK 17 pinned:
+
+**(a) The same commit.** `wear-os-build.yml` runs on the same `ubuntu-latest` image and, on the
+**same commit** `717a8ba`, it passes:
 
 - `CI — Wear OS build` on `717a8ba` → **success**, image `ubuntu-26.04`, `java-version: 17`.
 - `Android AdHoc Build` on `717a8ba` → **failure**, image `ubuntu-26.04`, **no JDK pin**.
 
 The image is the same. The commit is the same. The JDK is the only difference, and it is the
 difference between green and red.
+
+**(b) The same phone APK, on the same image, six days before the fix.** The Nightly's Android
+job builds the _same_ phone artifact through the _same_ nine native modules — and it pins
+JDK 17. Nightly run `45806499154` (26 Nov, job `139887169606`):
+
+- image `ubuntu-26.04`, `java-version: 17`
+- `BUILD SUCCESSFUL` in the log
+- **the same nine modules** reached the CMake configure step — `app`, `expo-modules-core`,
+  `expo-updates`, `react-native-gesture-handler`, `react-native-nitro-modules`,
+  `react-native-reanimated`, `react-native-screens`, `react-native-unistyles`,
+  `react-native-worklets` — including the two that were failing
+- **0** `configureCMakeRelWithDebInfo` failures, **0** "restricted method" warnings
+
+So on the very image that was failing, the same native graph compiled cleanly with JDK 17 and
+failed with JDK 25.
 
 ### Why the workflow was exposed
 
@@ -121,14 +138,36 @@ template, `node_modules/react-native/gradle/libs.versions.toml`), whose compatib
 **JDK 17 as both the minimum and the default**:
 — [AGP 8.12.0 release notes](https://developer.android.com/build/releases/agp-8-12-0-release-notes)
 
-Both failing modules resolve `find_package(fbjni REQUIRED CONFIG)`, the React Native JNI helper
-package, which needs the JNI headers.
+### What actually fails, and why it looks like a CMake failure
+
+**The build never reaches CMake.** The task named `configureCMakeRelWithDebInfo` is really "run
+Prefab, then configure CMake": AGP's `GeneratePrefabPackagesKt` forks a **separate JVM** to run
+the Prefab CLI, and that CLI's bundled JNA calls `System.load`. Under JDK 25 that call is a
+restricted method ([JEP 472](https://openjdk.org/jeps/472)), so the forked JVM writes four
+warning lines to **stderr** — and AGP's stderr parser matches every stderr line against a
+catch-all `".*" -> ErrorMatchBehavior(Unrecognized)`, which calls `error(...)` and throws.
+
+So the four warning lines become the exception, and the **first** of them is the message:
+
+```
+WARNING: A restricted method in java.lang.System has been called
+```
+
+That is why there is no CMake error, no NDK error, and nothing that names the JDK. The `find_package(fbjni)`
+lines in the two modules' `CMakeLists.txt` are a red herring: they never execute.
+
+This is Google's own tracked bug — [issue 469503601, "Prefab invocation fails when using JDK
+25"](https://issuetracker.google.com/issues/469503601) — with the identical stack trace and the
+identical task name. The fix adds `--enable-native-access=ALL-UNNAMED` to the Prefab
+subprocess (AGP `// b/469503601`); it is present in AGP **≥ 9.1.0** and **absent in 8.12.0**, the
+phone app's plugin version.
 
 ### Why the phone build is the one that breaks
 
-`react-native-nitro-modules` and `react-native-worklets` are the two modules with a native C++
-half that links `fbjni`. The Wear OS project (`watch-android/`) is a separate Gradle project
-without them, which is why the Wear job stays green on the same broken image.
+`react-native-nitro-modules` and `react-native-worklets` are two of the modules with
+`prefab true` and an `externalNativeBuild`; the Prefab step runs for each, so each one fails.
+The Wear OS project (`watch-android/`) is a separate Gradle project without those modules, which
+is why the Wear job stays green on the same broken image.
 
 ## Acceptance criteria
 
@@ -136,10 +175,12 @@ without them, which is why the Wear job stays green on the same broken image.
       (`.github/workflows/android-release.yml`), and the failing step is `Run Fastlane (Android
 AdHoc)`.
 - [x] **AC2 — The root cause is established with a controlled comparison, not a correlation.**
-      The `Android AdHoc Build` and `CI — Wear OS build` runs of the same commit `717a8ba` share
-      the image `ubuntu-26.04`; the Wear job pins JDK 17 and passes, the AdHoc job inherits JDK
-      25 and fails. The workflow file, Gradle version, NDK and CMake are unchanged across the
-      last green run and all three red ones.
+      Two controls, both on `ubuntu-26.04`: the `CI — Wear OS build` run of the same commit
+      `717a8ba` pins JDK 17 and passes while the AdHoc run of that commit inherits JDK 25 and
+      fails; and the Nightly's Android job (run `45806499154`, 26 Nov) builds the _same_ phone
+      APK through the _same_ nine native modules on the same image with JDK 17 and succeeds with
+      zero CMake failures and zero "restricted method" warnings. The workflow file, Gradle
+      version, NDK and CMake are unchanged across the last green run and all three red ones.
 - [x] **AC3 — The JDK is pinned to 17** in `android-release.yml`, with
       `actions/setup-java@v5`, `distribution: temurin`, `java-version: '17'`, matching the five
       sibling Android workflows exactly.

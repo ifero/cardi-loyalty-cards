@@ -94,10 +94,16 @@ jobs:
       # compiled:
       #   :react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a] FAILED
       #   :react-native-worklets:configureCMakeRelWithDebInfo[arm64-v8a] FAILED
-      # Both modules resolve `find_package(fbjni REQUIRED CONFIG)`, which needs the
-      # JNI headers, and Gradle prints only "A restricted method in
-      # java.lang.System has been called" — no CMake error, no NDK error, nothing
-      # that names the JDK.
+      #
+      # The build never reaches CMake. AGP forks a separate JVM to run the Prefab
+      # CLI, whose bundled JNA calls System.load — a restricted method under JDK 25
+      # (JEP 472), so the forked JVM writes four warning lines to stderr. AGP's
+      # stderr parser treats any stderr line as an error, so the FIRST of those
+      # lines becomes the exception message:
+      #   WARNING: A restricted method in java.lang.System has been called
+      # which is why there is no CMake error, no NDK error and nothing naming the
+      # JDK. Google's own bug: https://issuetracker.google.com/issues/469503601
+      # (fixed in AGP >= 9.1.0; the phone app runs AGP 8.12.0).
       #
       # The sibling Android workflows pin JDK 17 for exactly this reason:
       # beta-releases.yml, nightly-builds.yml, store-upload.yml, wear-os-build.yml and
