@@ -1,0 +1,177 @@
+---
+baseline_commit: '717a8bae23476f4347d580c5ed79dfdd34a3384a'
+title: 'The Android AdHoc build inherits the runner image JDK, so a runner-image bump broke every native Android build'
+type: 'fix'
+created: '2026-11-30'
+status: 'review'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/AGENTS.md'
+  - '{project-root}/docs/cicd.md'
+---
+
+# Story 16.61: The Android AdHoc build inherits the runner image's JDK, so a runner-image bump broke every native Android build
+
+Status: review
+
+Epic: 16 — Platform & Tech Debt
+
+> **⚠️ THE FAILURE NAMES NOTHING.** Gradle reports
+> `Execution failed for task ':react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a]'`
+> and then prints exactly one line of explanation:
+> `WARNING: A restricted method in java.lang.System has been called`. There is no CMake error, no
+> NDK error, no "unsupported Java version", no mention of the JDK anywhere in the log. The step
+> that fails is the _first_ CMake configure — before a single source file is compiled — so the
+> build looks like a native-toolchain problem. It is not.
+>
+> **⚠️ THE TRIGGER IS OUTSIDE THE REPOSITORY.** No dependency, no Gradle file, no workflow, no
+> source file changed between the last green run and the first red one. The GitHub-hosted
+> `ubuntu-latest` image changed under the repo, and with it the _default_ JVM.
+>
+> **⚠️ THIS IS NOT THE CATALOGUE PR's FAULT.** The first red run is `da43fab` (14 Nov), eight days
+> before the catalogue landed. The failure is byte-identical on both. Reading it as "the 16 brands
+> broke the Android build" sends the fix in exactly the wrong direction.
+
+## Story
+
+As a maintainer of the Android release pipeline,
+I want the AdHoc build to use the JDK the rest of the Android pipeline is validated against,
+so that a runner-image bump cannot silently turn every native Android build red with an error
+that names neither the cause nor the fix.
+
+## Story context
+
+Found 2026-11-30, when the `Android AdHoc Build` workflow went red on `main` after the catalogue
+merge and the failure was traced back further than the merge.
+
+### The evidence: the only variable that changed is the JVM
+
+The `Android AdHoc Build` workflow, `android-release.yml`, is byte-identical across the last
+green run and all three red ones. `git diff 87b0808..da43fab -- .github/workflows/android-release.yml`
+is empty. The Gradle wrapper, the Gradle version, the NDK and CMake are identical too:
+
+| run              | commit    | kernel             | image          | **JVM**            | outcome  |
+| ---------------- | --------- | ------------------ | -------------- | ------------------ | -------- |
+| `87b0808` 9 Nov  | `87b0808` | `7.0.0-1017-azure` | `ubuntu-24.04` | `Temurin 17.0.21`  | **pass** |
+| `da43fab` 14 Nov | `da43fab` | `7.0.0-1019-azure` | `ubuntu-26.04` | `Temurin 25.0.5`   | **fail** |
+| `8c9d90b` 25 Nov | `8c9d90b` | `7.0.0-1020-azure` | `ubuntu-26.04` | `Temurin 25.0.5`   | **fail** |
+| `717a8ba` 30 Nov | `717a8ba` | `7.0.0-1020-azure` | `ubuntu-26.04` | `Temurin 25.0.5.1` | **fail** |
+
+Everything else is held constant, verified from the run logs themselves:
+
+- Gradle: `gradle-9.0.0-bin.zip` in all four runs.
+- NDK: `27.1.12297006` (and `27.0.12077973`) in all four runs.
+- CMake: `3.22.1` in all four runs.
+- Failing tasks, identical in all three failures:
+  `:react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a]` and
+  `:react-native-worklets:configureCMakeRelWithDebInfo[arm64-v8a]`.
+
+### The control: the same image, the same commit, a different JVM
+
+`wear-os-build.yml` runs on the same `ubuntu-latest` image and, on the **same commit**
+`717a8ba`, it passes:
+
+- `CI — Wear OS build` on `717a8ba` → **success**, image `ubuntu-26.04`, `java-version: 17`.
+- `Android AdHoc Build` on `717a8ba` → **failure**, image `ubuntu-26.04`, **no JDK pin**.
+
+The image is the same. The commit is the same. The JDK is the only difference, and it is the
+difference between green and red.
+
+### Why the workflow was exposed
+
+`android-release.yml` is the **only** Android workflow in the repository that does not pin the
+JDK:
+
+| workflow                      | JDK                           |
+| ----------------------------- | ----------------------------- |
+| `android-release.yml`         | **none — inherits the image** |
+| `beta-releases.yml`           | `temurin` `17`                |
+| `nightly-builds.yml`          | `temurin` `17`                |
+| `phone-wear-module-tests.yml` | `temurin` `17`                |
+| `store-upload.yml`            | `temurin` `17`                |
+| `wear-os-build.yml`           | `temurin` `17`                |
+
+Every sibling already pins JDK 17, each with a comment saying why ("AGP 9.3 requires JDK 17 as a
+minimum… Pin it rather than inheriting the runner image's default"). This one job was simply
+missed, so it took whatever the image shipped — silently, and without a warning.
+
+### What upstream says
+
+Gradle 9.0.0's own compatibility matrix, for the exact Gradle version this project uses:
+
+> A JVM version between 17 and 24 is required to execute Gradle. **JVM 25 and later versions are
+> not yet supported.**
+
+and the Java-compatibility table lists Java 25 as `N/A` for both "Support for toolchains" and
+"Support for running Gradle".
+— [Gradle 9.0.0 Compatibility Matrix](https://docs.gradle.org/9.0.0/userguide/compatibility.html)
+
+JDK 25 is the first release that warns on `System.load` of native libraries
+([JEP 472: Restricted method warnings for native library access](https://openjdk.org/jeps/472)),
+which is where the log's otherwise-meaningless `A restricted method in java.lang.System has been
+called` line comes from: it is a _symptom_ of the unsupported JDK, not the cause.
+
+Both failing modules resolve `find_package(fbjni REQUIRED CONFIG)`, the React Native JNI helper
+package, which needs the JNI headers.
+
+### Why the phone build is the one that breaks
+
+`react-native-nitro-modules` and `react-native-worklets` are the two modules with a native C++
+half that links `fbjni`. The Wear OS project (`watch-android/`) is a separate Gradle project
+without them, which is why the Wear job stays green on the same broken image.
+
+## Acceptance criteria
+
+- [x] **AC1 — The failing job is identified precisely.** The red workflow is `Android AdHoc Build`
+      (`.github/workflows/android-release.yml`), and the failing step is `Run Fastlane (Android
+AdHoc)`.
+- [x] **AC2 — The root cause is established with a controlled comparison, not a correlation.**
+      The `Android AdHoc Build` and `CI — Wear OS build` runs of the same commit `717a8ba` share
+      the image `ubuntu-26.04`; the Wear job pins JDK 17 and passes, the AdHoc job inherits JDK
+      25 and fails. The workflow file, Gradle version, NDK and CMake are unchanged across the
+      last green run and all three red ones.
+- [x] **AC3 — The JDK is pinned to 17** in `android-release.yml`, with
+      `actions/setup-java@v5`, `distribution: temurin`, `java-version: '17'`, matching the five
+      sibling Android workflows exactly.
+- [x] **AC4 — The pin carries the reason**, so the next person who deletes it can see why it was
+      there — the same convention the sibling workflows follow.
+- [x] **AC5 — The build is verified green** on the runner image that was failing, with the
+      workflow's own step list reading `success` end to end.
+- [x] **AC6 — The CI documentation stays true.** `docs/cicd.md` records the JDK the AdHoc job
+      runs on, next to the toolchain it already lists for the job.
+
+## The fix
+
+Add the JDK pin to `android-release.yml`, immediately after the Node setup and before
+`yarn install`, so the pinned JDK is on `PATH` for every later step — the prebuild, the Gradle
+provisioning and the Fastlane build alike:
+
+```yaml
+- name: Set up JDK 17
+  uses: actions/setup-java@v5
+  with:
+    distribution: temurin
+    java-version: '17'
+```
+
+### What this deliberately does not do
+
+- **It does not raise the JDK.** Moving to 21 or 24 would be a separate change with its own
+  validation: AGP 9.3 and the bundled NDK are validated against JDK 17, the app compiles to
+  Java 17 bytecode (`sourceCompatibility`/`targetCompatibility` = `JavaVersion.VERSION_17` in the
+  React Native Gradle plugin), and the phone build's native half has to keep working for the RC,
+  the nightly and the store upload too. Pinning 17 restores the state every sibling workflow is
+  already validated in.
+- **It does not pin `runs-on`.** `ubuntu-latest` is the correct choice for a workflow that should
+  track the image; pinning the image would hide the next image bump rather than survive it. The
+  JDK pin is the narrow fix: it pins the one thing the image changed and the build depends on.
+- **It does not touch the app's source, the catalogue or the native projects.** Nothing in the
+  repository is wrong; the environment was.
+
+## Verification
+
+- `yarn format:check`, `yarn typecheck`, `yarn lint`, `yarn test` — green (no source change).
+- `node scripts/check-pr-conventions.mjs` — the PR conventions gate.
+- The `Android AdHoc Build` workflow on the merge commit — **green end to end** on
+  `ubuntu-26.04` with `Temurin 17`, which is the runner image that was failing.

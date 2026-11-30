@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 231 # counted from `### Story` headings on 2026-11-28 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60)
+totalStories: 232 # counted from `### Story` headings on 2026-11-30 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3582,6 +3582,33 @@ It is **narrower still** than watchOS was. On a round display it additionally in
 - **AC11 — `docs/cicd.md` and `AGENTS.md` follow.** The pipeline diagram gains the OTA lane; the rule that a native change moves the runtime version is stated mechanically, by the fingerprint, rather than as a discipline a human must remember.
 
 **Notes:** the full analysis, the measured fingerprint behaviour and the EAS CLI source references live in [`docs/sprint-artifacts/stories/16-60-eas-update-ota-publish-lane.md`](sprint-artifacts/stories/16-60-eas-update-ota-publish-lane.md) and in [`docs/eas-update-setup.md`](eas-update-setup.md) (1107 lines; every claim quoted from live Expo documentation or the `eas-cli` 27.11.0 source, fetched 2026-11-28). **An OTA cannot deliver the watchOS or Wear OS halves**: the catalogue reaches the phone as JavaScript, while the watches get a _generated_ Swift/Kotlin catalogue, which is native code. A catalogue OTA therefore updates the phone's card list and nothing on either watch — the watches need the next binary. **Out of scope and flagged:** a Settings row offering a manual "check for updates" — the app checks on cold start only, which is frequent enough for a weekly catalogue, but the row is a product decision and is recorded as a follow-up rather than added silently. **The one thing that cannot be proven from this repository** is whether the first OTA reaches a device — that needs a shipped binary on the same runtime version, which is why AC10 makes it a human decision.
+
+### Story 16.61: The Android AdHoc build inherits the runner image's JDK, so a runner-image bump broke every native Android build
+
+**As a** maintainer of the Android release pipeline, **I want** the AdHoc build to use the JDK the rest of the Android pipeline is validated against, **So that** a runner-image bump cannot silently turn every native Android build red with an error that names neither the cause nor the fix.
+
+**The trigger is outside the repository.** The `Android AdHoc Build` workflow went red on `main` on 14 Nov, 25 Nov and 30 Nov. Nothing in the repository changed: no dependency, no Gradle file, no workflow, no source file. The GitHub-hosted `ubuntu-latest` image changed under the repo — `ubuntu-24.04` (kernel `7.0.0-1017`) became `ubuntu-26.04` (kernel `7.0.0-1019`, then `-1020`) — and with it the image's **default JVM**, which went from `Temurin 17.0.21` to `Temurin 25.0.5` to `Temurin 25.0.5.1`. Held constant across the last green run and all three red ones: the Gradle wrapper (`gradle-9.0.0-bin.zip`), Gradle `9.0.0`, the NDK (`27.1.12297006` and `27.0.12077973`) and CMake (`3.22.1`). The JVM is the only variable that moved.
+
+**The control isolates it.** On the **same commit** `717a8ba` and the **same image** `ubuntu-26.04`, `CI — Wear OS build` passes (it pins `java-version: 17`) and `Android AdHoc Build` fails (it pins nothing). Same image, same commit, different JDK — green and red.
+
+**`android-release.yml` was the only Android workflow in the repo without a JDK pin.** `beta-releases.yml`, `nightly-builds.yml`, `phone-wear-module-tests.yml`, `store-upload.yml` and `wear-os-build.yml` all pin `temurin` `17`, each with a comment saying why ("AGP 9.3 requires JDK 17 as a minimum… Pin it rather than inheriting the runner image's default"). This one job was missed, so it took whatever the image shipped — silently.
+
+**Upstream agrees.** [Gradle 9.0.0's compatibility matrix](https://docs.gradle.org/9.0.0/userguide/compatibility.html), for the exact Gradle this project uses: "A JVM version between 17 and 24 is required to execute Gradle. **JVM 25 and later versions are not yet supported.**" The table lists Java 25 as `N/A` for both toolchain support and running Gradle.
+
+**The failure names nothing, so it reads as a native problem.** Gradle reports `Execution failed for task ':react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a]'` and one line of explanation — `WARNING: A restricted method in java.lang.System has been called`. No CMake error, no NDK error, no mention of the JDK. It fails at the _first_ CMake configure, before a single source file is compiled. That warning is a [JEP 472](https://openjdk.org/jeps/472) symptom of the unsupported JDK, not the cause. Both failing modules resolve `find_package(fbjni REQUIRED CONFIG)` — the React Native JNI helper — which needs the JNI headers. The Wear OS project is a separate Gradle project without those modules, which is why the Wear job stays green on the same broken image.
+
+**Acceptance Criteria:**
+
+- **AC1 — the failing job is identified precisely:** the `Android AdHoc Build` workflow (`.github/workflows/android-release.yml`), failing step `Run Fastlane (Android AdHoc)`.
+- **AC2 — the root cause is established by a controlled comparison,** not a correlation: the same commit and the same image, one job pinning JDK 17 and green, one inheriting JDK 25 and red, with the workflow file, Gradle version, NDK and CMake unchanged across the last green run and all three red ones.
+- **AC3 — the JDK is pinned to 17** in `android-release.yml` via `actions/setup-java@v5`, `distribution: temurin`, `java-version: '17'`, placed before `yarn install` so the pinned JDK is on `PATH` for the prebuild, the Gradle provisioning and the Fastlane build alike — matching the five sibling Android workflows exactly.
+- **AC4 — the pin carries its reason,** so the next person who deletes it can see why it was there.
+- **AC5 — the build is verified green** on the runner image that was failing, with the workflow's step list reading `success` end to end.
+- **AC6 — `docs/cicd.md` stays true,** recording the JDK the AdHoc job runs on.
+
+**What this deliberately does not do.** It does not raise the JDK: AGP 9.3 and the bundled NDK are validated against JDK 17, the app compiles to Java 17 bytecode, and the phone build's native half has to keep working for the RC, the nightly and the store upload too — moving to 21 or 24 is a separate change with its own validation. It does not pin `runs-on`: `ubuntu-latest` is right for a workflow that should track the image, and pinning the image would hide the next bump rather than survive it; the JDK pin pins the one thing the image changed that the build depends on. It does not touch the app's source, the catalogue or the native projects — **nothing in the repository is wrong; the environment was.**
+
+**Notes:** the evidence table, the per-run JVM/kernel/Gradle/NDK/CMake readings and the upstream citations live in [`docs/sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md`](sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md).
 
 ## Epic 17: Apple Wallet Pass Support
 
