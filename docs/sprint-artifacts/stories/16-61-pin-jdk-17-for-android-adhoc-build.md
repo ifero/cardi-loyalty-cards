@@ -171,7 +171,31 @@ provisioning and the Fastlane build alike:
 
 ## Verification
 
-- `yarn format:check`, `yarn typecheck`, `yarn lint`, `yarn test` — green (no source change).
-- `node scripts/check-pr-conventions.mjs` — the PR conventions gate.
-- The `Android AdHoc Build` workflow on the merge commit — **green end to end** on
-  `ubuntu-26.04` with `Temurin 17`, which is the runner image that was failing.
+**The failing workflow, re-run on the same image that was failing — green.**
+
+`Android AdHoc Build` dispatch run `46456289157`, on commit `8b42399`, image `ubuntu-26.04`:
+
+|                                                                       | before (`717a8ba`, on `main`) | after (`8b42399`, this branch)             |
+| --------------------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| image                                                                 | `ubuntu-26.04`                | `ubuntu-26.04`                             |
+| JVM                                                                   | `Temurin 25.0.5.1`            | **`Temurin 17.0.21.1`**                    |
+| `:react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a]` | **FAILED**                    | **success**                                |
+| `:react-native-worklets:configureCMakeRelWithDebInfo[arm64-v8a]`      | **FAILED**                    | **success**                                |
+| `Run Fastlane (Android AdHoc)`                                        | failure                       | **success**                                |
+| "A restricted method in java.lang.System has been called"             | 12 occurrences                | **0**                                      |
+| APK artifact                                                          | none                          | `Cardi-android-adhoc-46456289157`, 71.8 MB |
+
+Nine modules reached the CMake configure step and every one succeeded — `app`,
+`expo-modules-core`, `expo-updates`, `react-native-gesture-handler`,
+`react-native-nitro-modules`, `react-native-reanimated`, `react-native-screens`,
+`react-native-unistyles`, `react-native-worklets` — including the two that had been failing, and
+`BUILD SUCCESSFUL` is in the log.
+
+The repo gates, all green:
+
+- `yarn format:check`, `yarn typecheck`, `yarn lint` — green (no source change).
+- `yarn check:story-catalogue-sync` — `232 catalogue section(s) ↔ 232 tracker key(s)`.
+- The pre-push hook — typecheck, tokens, icons, frames, Wear catalogue, build-path filters, lint,
+  native patches, native strings, format, tests: all passed.
+- PR #319's own CI: `Quality gates (lint, typecheck, test, coverage)`,
+  `Quality gates (fastlane release helpers)` and `check` — 3/3 pass.
