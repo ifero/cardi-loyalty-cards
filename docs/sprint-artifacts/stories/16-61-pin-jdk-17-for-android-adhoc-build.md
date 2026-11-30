@@ -93,8 +93,10 @@ JDK:
 | `wear-os-build.yml`           | `temurin` `17`                |
 
 Every sibling already pins JDK 17, each with a comment saying why ("AGP 9.3 requires JDK 17 as a
-minimum… Pin it rather than inheriting the runner image's default"). This one job was simply
-missed, so it took whatever the image shipped — silently, and without a warning.
+minimum… Pin it rather than inheriting the runner image's default"). That quote names
+`watch-android`'s plugin version — the phone app runs AGP 8.12.0 — but the requirement is the same
+one, JDK 17. This one job was simply missed, so it took whatever the image shipped — silently, and
+without a warning.
 
 ### What upstream says
 
@@ -110,7 +112,14 @@ and the Java-compatibility table lists Java 25 as `N/A` for both "Support for to
 JDK 25 is the first release that warns on `System.load` of native libraries
 ([JEP 472: Restricted method warnings for native library access](https://openjdk.org/jeps/472)),
 which is where the log's otherwise-meaningless `A restricted method in java.lang.System has been
-called` line comes from: it is a _symptom_ of the unsupported JDK, not the cause.
+called` line comes from: it is a _symptom_ of the unsupported JDK, not the cause. Gradle 9.0.0's
+`native-platform` jar carries no `Enable-Native-Access` manifest attribute, so the warning is
+emitted on the native-library load Gradle performs.
+
+Android Gradle Plugin has the same floor. The phone app runs AGP **8.12.0** (React Native 0.83's
+template, `node_modules/react-native/gradle/libs.versions.toml`), whose compatibility table lists
+**JDK 17 as both the minimum and the default**:
+— [AGP 8.12.0 release notes](https://developer.android.com/build/releases/agp-8-12-0-release-notes)
 
 Both failing modules resolve `find_package(fbjni REQUIRED CONFIG)`, the React Native JNI helper
 package, which needs the JNI headers.
@@ -158,11 +167,11 @@ provisioning and the Fastlane build alike:
 ### What this deliberately does not do
 
 - **It does not raise the JDK.** Moving to 21 or 24 would be a separate change with its own
-  validation: AGP 9.3 and the bundled NDK are validated against JDK 17, the app compiles to
-  Java 17 bytecode (`sourceCompatibility`/`targetCompatibility` = `JavaVersion.VERSION_17` in the
-  React Native Gradle plugin), and the phone build's native half has to keep working for the RC,
-  the nightly and the store upload too. Pinning 17 restores the state every sibling workflow is
-  already validated in.
+  validation: AGP 8.12 (the phone app's plugin) lists JDK 17 as its minimum and its default, the
+  bundled NDK is validated against JDK 17, the app compiles to Java 17 bytecode
+  (`sourceCompatibility`/`targetCompatibility` = `JavaVersion.VERSION_17` in the React Native Gradle
+  plugin), and the phone build's native half has to keep working for the RC, the nightly and the
+  store upload too. Pinning 17 restores the state every sibling workflow is already validated in.
 - **It does not pin `runs-on`.** `ubuntu-latest` is the correct choice for a workflow that should
   track the image; pinning the image would hide the next image bump rather than survive it. The
   JDK pin is the narrow fix: it pins the one thing the image changed and the build depends on.

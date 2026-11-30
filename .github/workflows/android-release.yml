@@ -101,12 +101,17 @@ jobs:
       #
       # The sibling Android workflows pin JDK 17 for exactly this reason:
       # beta-releases.yml, nightly-builds.yml, store-upload.yml, wear-os-build.yml and
-      # phone-wear-module-tests.yml. Keep them equal — AGP 9.3 requires JDK 17 as a
-      # minimum and the app compiles to Java 17 bytecode.
+      # phone-wear-module-tests.yml. Keep them equal.
       #
-      # Keep the JDK at 17. Raising it is not a one-line change: AGP 9.3 and the
-      # bundled NDK are validated against JDK 17, and the phone build's native
-      # half has to keep working for the RC, the nightly and the store upload too.
+      # AGP 8.12 (the phone app's plugin, from React Native 0.83) lists JDK 17 as both
+      # its minimum and its default, and the app compiles to Java 17 bytecode. The
+      # sibling workflows' own comments say "AGP 9.3" because that is watch-android's
+      # plugin version — same requirement, different project.
+      #
+      # Keep the JDK at 17. Raising it is not a one-line change: Gradle 9.0.0 (the
+      # wrapper this build resolves) does not support JVM 25 at all, and the phone
+      # build's native half has to keep working for the RC, the nightly and the store
+      # upload too.
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
