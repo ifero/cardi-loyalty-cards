@@ -12,11 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-<<<<<<< HEAD
-totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64)
-=======
-totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.63)
->>>>>>> ca025bd (docs(bmad): diagnose the iOS job cancellations as macOS runner capacity)
+totalStories: 234 # counted from `### Story` headings on 2026-12-03 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 1 by Story 16.63)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3616,7 +3612,6 @@ It is **narrower still** than watchOS was. On a round display it additionally in
 
 **Notes:** the evidence table, the per-run JVM/kernel/Gradle/NDK/CMake readings and the upstream citations live in [`docs/sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md`](sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md).
 
-<<<<<<< HEAD
 ### Story 16.64: A daily triage that checks every Dependabot bump with expo-doctor before it is merged
 
 **As a** maintainer of the dependency set, **I want** every Dependabot pull request checked against the current dependencies before it is merged, **So that** an incompatible bump is caught by a check rather than by an install.
@@ -3654,6 +3649,12 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 
 **Nothing in the repository could produce that boundary.** No iOS job sets `timeout-minutes`, the Fastfile sets no timeout, the **Android** job of the same nightly ran **35 minutes** successfully on the same runners, and the **iOS AdHoc** build succeeded in 25 minutes the same day. The boundary was not the repository's and not the image's — it was the **macOS arm64 runner pool**.
 
+**The fastlane exclusion is proven, not inferred.** The annotations already rule fastlane out — a job that never ran a step cannot have run it — but that argument is indirect, so it was checked directly against the **pinned** `fastlane 2.235.0` (`Gemfile.lock:76`), the version this repository builds with. `gym` contains **no** timeout option and passes **no** `--timeout` to `xcodebuild`, so the build runs unbounded; spaceship's App Store Connect client defaults to **300 s** (`SPACESHIP_TIMEOUT`); pilot's `wait_processing_timeout_duration` has **no default**. There is **no 15-minute bound anywhere in the iOS path** — the only long one is `app_store_connect_api_key`'s `duration` (1200 s), and that is a JWT lifetime, not a request timeout.
+
+**The signature that distinguishes "never acquired" from every other cancellation** — the three cancelled jobs show `runner_name: ""`, **zero** steps, `created_at` identical to `started_at`, a `BlobNotFound` log archive and `cancelled_by: null`, where the successful AdHoc job of the same day shows a real runner, 16 steps, distinct timestamps and an available archive. A **step** timeout would show a failed step and logs; a **job** timeout would fire at `timeout-minutes` (the nightly iOS job's is **90 minutes** and it died at 15); a **manual** cancel would name an actor; a **concurrency** cancel would need a competing run in the group.
+
+**It is a known platform behaviour with public prior art** — [`actions/runner#4833`](https://github.com/actions/runner/issues/4833) reports the identical fingerprint for hosted macOS jobs, with GitHub Support confirming _"a recent incident temporarily affected macOS hosted-runner capacity"_; see also [`github/docs#46930`](https://github.com/github/docs/issues/46930) and [`jm2/kisakcod#838`](https://github.com/jm2/kisakcod/issues/838). GitHub's status page did **not** announce this one — `githubstatus.com` is not a reliable detector for this class of outage.
+
 **The logs are gone; the annotations are not.** A cancelled job's step list comes back **empty** (`steps: 0`) and its log archive returns `BlobNotFound`. The reason survives only in the check-run annotations, and it is unambiguous:
 
 ```
@@ -3679,7 +3680,6 @@ The control confirms the reading: the **successful** iOS AdHoc job of the same d
 - **AC6 — the safe response is stated, with its dependency:** re-run, and note that it is safe **because** Story 16.62 serialises the three upload jobs.
 
 **Notes:** the full diagnosis, with every job id and the measured timeline, lives in [`docs/sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md`](sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md).
->>>>>>> ca025bd (docs(bmad): diagnose the iOS job cancellations as macOS runner capacity)
 
 ## Epic 17: Apple Wallet Pass Support
 

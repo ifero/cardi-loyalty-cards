@@ -663,6 +663,24 @@ longer queue times.`
   ([Story 16.62](sprint-artifacts/stories/16-62-serialise-ios-uploads-to-app-store-connect.md)).
   Before that change, a re-run could read the same App Store Connect build number as an upload
   still in flight and be refused by Apple — which is the _other_ failure below.
+- **It is not fastlane.** The exclusion is verified against the pinned `fastlane 2.235.0`, not
+  inferred from the duration: `gym` contains **no** timeout option and passes **no** `--timeout`
+  to `xcodebuild`, so the build runs unbounded; spaceship's App Store Connect client defaults to
+  **300 s** (`SPACESHIP_TIMEOUT`), and pilot's `wait_processing_timeout_duration` has **no**
+  default. There is **no 15-minute bound anywhere in the iOS path** — the only long one is
+  `app_store_connect_api_key`'s `duration` (1200 s), and that is a JWT lifetime, not a request
+  timeout.
+- **The signature to look for** — a cancelled job with `runner_name: ""`, **zero** steps, a
+  `BlobNotFound` log archive, and `created_at` identical to `started_at`. A step timeout would
+  show a failed step and logs; a job timeout would fire at `timeout-minutes` (the nightly iOS
+  job's is **90 minutes**, and it died at 15); a manual cancel would name an actor in
+  `cancelled_by` (it is `null`); a concurrency cancel would need a competing run in the group.
+- **This is a known platform behaviour** — <https://github.com/actions/runner/issues/4833>
+  reports the identical fingerprint for hosted macOS jobs, with GitHub Support confirming _"a
+  recent incident temporarily affected macOS hosted-runner capacity"_. See also
+  <https://github.com/github/docs/issues/46930> and
+  <https://github.com/jm2/kisakcod/issues/838>. Note that GitHub's status page did **not**
+  announce this one — `githubstatus.com` is not a reliable detector for it.
 - Full diagnosis, with the measured evidence:
   [Story 16.63](sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md).
 

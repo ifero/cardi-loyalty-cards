@@ -84,6 +84,102 @@ The control confirms the reading: the **successful** iOS AdHoc job of the same d
 `notice` about capacity but **not** the `failure` about not being acquired. The annotation
 distinguishes the two cases.
 
+### The exclusion of fastlane is PROVEN, not inferred
+
+The annotations already rule out fastlane, because a job that never ran a step cannot have
+run fastlane. But that argument is indirect, so the exclusion was checked directly against
+the **pinned** `fastlane 2.235.0` (`Gemfile.lock:76`) — the version this repository actually
+builds with:
+
+| where                                                     | what it sets                                                                                                                               | verdict                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ---- | -------------------------- |
+| `gym/lib/gym/`                                            | **zero** occurrences of `timeout` — no `ConfigItem` for it, and `build_command_generator.rb` emits no `--timeout` flag                     | gym runs `xcodebuild` **unbounded** |
+| `gym/lib/gym/runner.rb:118-126`                           | calls `FastlaneCore::CommandExecutor.execute(command:, print_all:, print_command:, error:)` — that function has **no** `timeout` parameter | no bound                            |
+| `spaceship/lib/spaceship/connect_api/api_client.rb:35-36` | `timeout:` and `open_timeout:` = `SPACESHIP_TIMEOUT                                                                                        |                                     | 300` | **300 s (5 min)**, not 900 |
+| `spaceship/lib/spaceship/client.rb:206-207`               | same 300 s default for the web-session client                                                                                              | 300 s                               |
+| `pilot/lib/pilot/options.rb:341`                          | `wait_processing_timeout_duration` is `optional: true` with **no `default_value`**                                                         | unbounded by default                |
+| `fastlane_core/lib/fastlane_core/build_watcher.rb:14,183` | `timeout_duration: nil` default; the watcher returns immediately when nil                                                                  | unbounded                           |
+| the Fastfile                                              | sets no timeout; `latest_testflight_build_number` inherits spaceship's 300 s                                                               | —                                   |
+
+A grep for `\b900\b` across `gym/`, `pilot/`, `spaceship/connect_api/` and `fastlane_core/`
+returns only App Preview screenshot pixel dimensions and an unrelated issue URL.
+
+**There is no 15-minute bound anywhere in the iOS path.** The one long timeout that does
+exist is `app_store_connect_api_key`'s `duration`, capped at **1200 s (20 min)** — and that
+is a JWT token lifetime, not a request timeout.
+
+The nearest thing to a 900 s default is historical and harmless: fastlane 1.95.0's
+`fastlane_core/lib/fastlane_core/project.rb:278-279` had `xcode_list_timeout` =
+`FASTLANE_XCODE_LIST_TIMEOUT || 10` — **ten seconds**, for `xcodebuild -list`, not the
+archive build. It was later removed from master entirely.
+
+### The signature that distinguishes "never acquired" from every other cancellation
+
+Read from the jobs API for the three cancelled jobs and for the successful iOS AdHoc job of
+the same day:
+
+| signal                       | the 3 cancelled macOS jobs               | the successful iOS AdHoc job |
+| ---------------------------- | ---------------------------------------- | ---------------------------- |
+| `runner_name`                | `""`                                     | `GitHub Actions 1000002820`  |
+| `steps`                      | `[]` — **zero**                          | 16                           |
+| `created_at` vs `started_at` | **identical** — queued, never dispatched | distinct                     |
+| log archive                  | `BlobNotFound`                           | available                    |
+| `cancelled_by`               | `null`                                   | —                            |
+
+Each alternative reading is excluded by a different one of those:
+
+| reading                  | what would have shown             | what actually showed                                                                                                                                       |
+| ------------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a **step** timed out     | a failed step, and logs           | zero steps, no logs                                                                                                                                        |
+| a **job** timed out      | cancellation at `timeout-minutes` | the nightly job's `timeout-minutes` is **90** (5400 s); it died at 900 s. Beta's is unset → the 360-minute default. Neither is 15 minutes.                 |
+| a **manual** cancel      | `cancelled_by` naming an actor    | `null`                                                                                                                                                     |
+| a **concurrency** cancel | a competing run in the same group | the nightly group is `cancel-in-progress: false` and no competing run existed; the beta group's only other run (`46698518639`, Store Upload) was `skipped` |
+
+**The 15 minutes is GitHub's hosted-runner acquisition limit**: GitHub tried to hand the job
+to a hosted macOS arm64 runner repeatedly, got no takers, and gave up. It is queue time.
+
+### This is a known platform behaviour, with public prior art
+
+The same fingerprint is on record, independently, for other projects:
+
+- **`actions/runner#4833`** — _"Hosted macOS jobs never acquire a runner and cancel after 15
+  minutes"_ (open, 2 Nov 2026). The reporter lists this exact signature: `conclusion:
+cancelled`, `runner_name: ""`, zero executed steps, no job logs, cancellation after about
+  15 minutes. A commenter quotes GitHub Support: _"I've verified that a recent incident
+  temporarily affected macOS hosted-runner capacity."_ The workarounds in that thread are
+  pinning a different runner label (`macos-14`, or cross-compiling on `macos-15-intel`).
+  <https://github.com/actions/runner/issues/4833>
+- **`github/docs#46930`** — _"Document whether timeout-minutes includes runner queue time, and
+  the 'not acquired' cancellation"_ (closed as completed, moved to an internal issue). The
+  same author hit this signature with `timeout-minutes: 15` and observed a job with a
+  **90-minute** timeout cancelled the same way after about 28 minutes — which is what rules
+  out the timeout reading.
+  <https://github.com/github/docs/issues/46930>
+- **`jm2/kisakcod#838`** — the same conclusion, read from the annotations rather than
+  inferred: _"This is GitHub-hosted macOS arm64 capacity, not our workflow logic: after
+  multiple acquisition attempts GitHub gives up, marks the job `cancelled`/`failure`."_
+  <https://github.com/jm2/kisakcod/issues/838>
+- **Community discussions** #211885, #212069, #212075 — the same pattern on `macos-latest`
+  ARM64, all cancelled with zero steps after about 15 minutes.
+  <https://github.com/orgs/community/discussions/211885>
+
+**No fastlane issue mentions** `Build iOS TestFlight (RC)` or the nightly's iOS job. The
+fastlane hang reports that do exist (`#29571`, `#29547`, `#18606`) are real but irrelevant:
+all of them involve a **running** job with logs, which is the opposite of what happened here.
+
+**One thing not established:** GitHub's public status page shows **no** Actions incident on
+2026-12-01 (the nearest entry is _"Intermittent Issues with Release Downloads"_ at 18:47Z,
+resolved, and unrelated). The capacity shortfall appears to have been **unannounced** —
+consistent with the November 2026 precedent, where it was only surfaced through a Support
+ticket. `githubstatus.com` is not a reliable detector for this class of outage.
+
+### What this changes
+
+Nothing about the mitigation, and that is the point: the re-run is still the answer, and it
+is still safe because of Story 16.62. What the evidence adds is that **the diagnosis can be
+reproduced on demand** rather than argued from a duration, and that a maintainer hitting
+this again will find the explanation and the fingerprint already written down.
+
 ### What this is NOT
 
 - **Not a fastlane or App Store Connect problem.** The job never ran a single Fastlane step.
@@ -137,6 +233,19 @@ re-run safe, and this story explains when it is needed.
 - The annotations above were read from the live API for all three job ids
   (`142825178974`, `142926871213`, `142978964939`) and for the successful control job
   (`141954402895`).
+- The fastlane exclusion was checked against the **pinned** `fastlane 2.235.0` source
+  (`Gemfile.lock:76`) — `gym/lib/gym/` for timeout options, `gym/lib/gym/runner.rb:118-126`
+  and `fastlane_core/lib/fastlane_core/command_executor.rb` for the absence of a bound,
+  `spaceship/lib/spaceship/connect_api/api_client.rb:35-36` and
+  `spaceship/lib/spaceship/client.rb:206-207` for the 300 s default,
+  `pilot/lib/pilot/options.rb:341` and `fastlane_core/lib/fastlane_core/build_watcher.rb:14`
+  for the unbounded default.
+- The signature table was read from the jobs API for the three cancelled jobs
+  (`runner_name`, `steps`, `created_at`/`started_at`, log archive) and for the successful
+  control job.
+- The prior art was checked against the public record: `actions/runner#4833`,
+  `github/docs#46930`, `jm2/kisakcod#838` and the community discussions
+  (#211885, #212069, #212075). No fastlane issue mentions this repository's job names.
 - `yarn format:check`, `yarn typecheck`, `yarn lint` — green (documentation only).
 
 ## Notes
