@@ -3,7 +3,7 @@ baseline_commit: '717a8bae23476f4347d580c5ed79dfdd34a3384a'
 title: 'The Android AdHoc build inherits the runner image JDK, so a runner-image bump broke every native Android build'
 type: 'fix'
 created: '2026-11-30'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
