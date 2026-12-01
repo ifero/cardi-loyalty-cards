@@ -12,7 +12,11 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
+<<<<<<< HEAD
 totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64)
+=======
+totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.63)
+>>>>>>> ca025bd (docs(bmad): diagnose the iOS job cancellations as macOS runner capacity)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3612,6 +3616,7 @@ It is **narrower still** than watchOS was. On a round display it additionally in
 
 **Notes:** the evidence table, the per-run JVM/kernel/Gradle/NDK/CMake readings and the upstream citations live in [`docs/sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md`](sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md).
 
+<<<<<<< HEAD
 ### Story 16.64: A daily triage that checks every Dependabot bump with expo-doctor before it is merged
 
 **As a** maintainer of the dependency set, **I want** every Dependabot pull request checked against the current dependencies before it is merged, **So that** an incompatible bump is caught by a check rather than by an install.
@@ -3640,6 +3645,41 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 - **AC6 — the check runs in a worktree,** so a daily run cannot disturb the main checkout or collide with another run.
 
 **Notes:** the check was run against real Dependabot PRs — #283 (`zod` 4.4.1 → 4.6.6) and #279 (`storybook` 10.4.6 → 10.6.2) both report `clean` — and a **negative** case was constructed by downgrading `expo-image-picker` from `55.0.19` to `15.0.7` (a 40-major-version drop), which the comparison reported both as the installed version moving off the expected range and as 21 packages leaving the tracked set. The daily triage itself is **not** a repository artefact — it is a scheduled Hermes job, and its instructions live in the job; what is in the repository is the part worth reviewing: the check itself, so that the decision it makes is reproducible and its semantics testable rather than embedded in a prompt. The triage uses the REST API for approve, comment and close, because the repository's token lacks the `read:org` scope that `gh pr review --approve` needs.
+=======
+### Story 16.63: The iOS beta release jobs that were "cancelled" were never acquired — macOS runner capacity, not a bug
+
+**As a** maintainer of the iOS release pipeline, **I want** to know why the beta release iOS job was cancelled after exactly fifteen minutes, **So that** the next person to see it does not go looking for a bug in the build.
+
+**The symptom lies in a specific way.** Three iOS jobs, on two different workflows, were all cancelled at **exactly 15 minutes and 1-2 seconds** — `Build iOS TestFlight (RC)` twice and `iOS + Apple Watch → TestFlight` once. The precision makes it look like a timeout. It is not: the job **never started**. It sat in the queue, was never handed a runner, and was given up on. The 15 minutes is queue time, not work time.
+
+**Nothing in the repository could produce that boundary.** No iOS job sets `timeout-minutes`, the Fastfile sets no timeout, the **Android** job of the same nightly ran **35 minutes** successfully on the same runners, and the **iOS AdHoc** build succeeded in 25 minutes the same day. The boundary was not the repository's and not the image's — it was the **macOS arm64 runner pool**.
+
+**The logs are gone; the annotations are not.** A cancelled job's step list comes back **empty** (`steps: 0`) and its log archive returns `BlobNotFound`. The reason survives only in the check-run annotations, and it is unambiguous:
+
+```
+[failure] The job was not acquired by Runner of type hosted even after multiple attempts
+[notice]  Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.
+```
+
+The control confirms the reading: the **successful** iOS AdHoc job of the same day carries the capacity `notice` but **not** the not-acquired `failure`.
+
+**What it is not:** not fastlane or App Store Connect (the job never ran a Fastlane step), not a timeout, not a concurrency cancellation (`cancelled_by` is `null`), not a code defect. It hit **only 1 December**, and only the runs queued in that window — the repository's `macos-latest` label did not change, the pool behind it was busy.
+
+**The mitigation is a re-run, and it is safe because of Story 16.62.** Until 16.62 landed, a re-run was _not_ safe: the three iOS upload pipelines read one App Store Connect build number, so a re-run overlapping another upload would be **refused by Apple**. 16.62 puts the three upload jobs in one concurrency group, so a re-run now **queues** instead of colliding. The two are the same story from two sides: 16.62 makes the re-run safe, this one explains when it is needed.
+
+**This fixes nothing, deliberately.** There is no defect in the repository to fix, and pinning a runner image or label would not remove a capacity constraint — it would move it, or strand the pipeline on an ageing image. The one thing that was missing was the knowledge of what the failure means, and that is what is now recorded, in the Troubleshooting section of `docs/cicd.md` where a maintainer will actually find it.
+
+**Acceptance Criteria:**
+
+- **AC1 — the 15-minute boundary is shown not to come from the repository:** no `timeout-minutes` on any iOS job, no timeout in the Fastfile, the Android job of the same run green after 35 minutes, the iOS AdHoc green after 25.
+- **AC2 — the cause is read from a source that survives cancellation:** the check-run annotations report _"The job was not acquired by Runner of type hosted even after multiple attempts"_ and the macOS arm64 capacity notice, on all three jobs.
+- **AC3 — the reading is controlled:** the successful iOS job of the same day carries the capacity `notice` but not the not-acquired `failure`.
+- **AC4 — the alternatives are ruled out explicitly:** not fastlane, not App Store Connect, not a timeout, not a concurrency cancellation, not a code defect.
+- **AC5 — the symptom is documented where a maintainer will find it,** in the Troubleshooting section of `docs/cicd.md`.
+- **AC6 — the safe response is stated, with its dependency:** re-run, and note that it is safe **because** Story 16.62 serialises the three upload jobs.
+
+**Notes:** the full diagnosis, with every job id and the measured timeline, lives in [`docs/sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md`](sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md).
+>>>>>>> ca025bd (docs(bmad): diagnose the iOS job cancellations as macOS runner capacity)
 
 ## Epic 17: Apple Wallet Pass Support
 
