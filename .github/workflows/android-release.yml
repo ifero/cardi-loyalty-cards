@@ -87,6 +87,42 @@ jobs:
         with:
           node-version: '24'
           cache: 'yarn'
+      # Pinned, not inherited from the runner image. This job was the only Android
+      # workflow without a JDK pin, so it silently took whatever the image shipped:
+      # Temurin 17 on ubuntu-24.04, Temurin 25 on the newer image. Under JDK 25 the
+      # build dies at the FIRST CMake configure step, before a single source file is
+      # compiled:
+      #   :react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a] FAILED
+      #   :react-native-worklets:configureCMakeRelWithDebInfo[arm64-v8a] FAILED
+      #
+      # The build never reaches CMake. AGP forks a separate JVM to run the Prefab
+      # CLI, whose bundled JNA calls System.load — a restricted method under JDK 25
+      # (JEP 472), so the forked JVM writes four warning lines to stderr. AGP's
+      # stderr parser treats any stderr line as an error, so the FIRST of those
+      # lines becomes the exception message:
+      #   WARNING: A restricted method in java.lang.System has been called
+      # which is why there is no CMake error, no NDK error and nothing naming the
+      # JDK. Google's own bug: https://issuetracker.google.com/issues/469503601
+      # (fixed in AGP >= 9.1.0; the phone app runs AGP 8.12.0).
+      #
+      # The sibling Android workflows pin JDK 17 for exactly this reason:
+      # beta-releases.yml, nightly-builds.yml, store-upload.yml, wear-os-build.yml and
+      # phone-wear-module-tests.yml. Keep them equal.
+      #
+      # AGP 8.12 (the phone app's plugin, from React Native 0.83) lists JDK 17 as both
+      # its minimum and its default, and the app compiles to Java 17 bytecode. The
+      # sibling workflows' own comments say "AGP 9.3" because that is watch-android's
+      # plugin version — same requirement, different project.
+      #
+      # Keep the JDK at 17. Raising it is not a one-line change: Gradle 9.0.0 (the
+      # wrapper this build resolves) does not support JVM 25 at all, and the phone
+      # build's native half has to keep working for the RC, the nightly and the store
+      # upload too.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Install dependencies
         # `yarn install` runs the `supabase` CLI postinstall, which downloads a
         # binary from GitHub Releases and pipes it into gunzip without checking the

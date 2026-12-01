@@ -181,6 +181,31 @@ What it runs:
 - `npx expo prebuild --platform android`
 - `bundle exec fastlane android adhoc`
 
+Toolchain:
+
+- **JDK 17 (Temurin), pinned by the job.** Do not remove the pin: this job was the only Android
+  workflow without one, so it silently inherited the runner image's default JVM. When the
+  `ubuntu-latest` image migrated from `ubuntu-24.04` to `ubuntu-26.04`, that default went from
+  Temurin 17 to Temurin 25 — and the build died at the first CMake configure
+  (`:react-native-nitro-modules:configureCMakeRelWithDebInfo[arm64-v8a]`,
+  `:react-native-worklets:configureCMakeRelWithDebInfo[arm64-v8a]`) with no CMake or NDK error
+  and no mention of the JDK.
+  - Gradle 9.0.0 does not support JVM 25
+    ([compatibility matrix](https://docs.gradle.org/9.0.0/userguide/compatibility.html): _"A JVM
+    version between 17 and 24 is required to execute Gradle. JVM 25 and later versions are not yet
+    supported."_).
+  - The build never reaches CMake. AGP forks a separate JVM for the Prefab CLI, whose bundled
+    JNA calls `System.load` — a restricted method under JDK 25
+    ([JEP 472](https://openjdk.org/jeps/472)) — so the forked JVM writes warning lines to
+    **stderr**, and AGP's stderr parser treats any stderr line as an error. The first warning
+    line becomes the exception message. Google's own bug:
+    [issue 469503601](https://issuetracker.google.com/issues/469503601); the fix is present in
+    AGP ≥ 9.1.0 and absent in the phone app's AGP 8.12.0.
+  - The five sibling Android workflows — `beta-releases.yml`, `nightly-builds.yml`,
+    `phone-wear-module-tests.yml`, `store-upload.yml`, `wear-os-build.yml` — all pin the same
+    JDK 17; keep them equal. See
+    [Story 16.61](sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md).
+
 Output:
 
 - `android/app/build/outputs/apk/release/*.apk` uploaded as a workflow artifact
