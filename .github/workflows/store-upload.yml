@@ -29,11 +29,39 @@ on:
 # github.ref_name is the bare tag name for BOTH the release and the tag-push
 # event, so a tag that fires both collapses to a single run. The loser is
 # cancelled seconds after queuing — during runner setup, long before any store
-# upload begins. Note the corollary: deliberately re-running the same tag
-# supersedes a run already in flight.
+# upload begins.
+#
+# ⚠️ `cancel-in-progress` IS `false` ON PURPOSE, and that is what makes the winner
+# DETERMINISTIC instead of a race.
+#
+# The two triggers fire for the same tag: the tag-push (the fallback, for a bare
+# `git push --tags`) and the release publication (the reliable one). Both runs are
+# created in the SAME SECOND, so neither is reliably "first". With
+# `cancel-in-progress: true` the NEWEST run cancels whichever run is ALREADY
+# RUNNING, and which one that is depends on the dispatch order GitHub happened to
+# pick — measured across rc.18, rc.20, rc.21 and rc.23, the release won twice and
+# the tag-push twice.
+#
+# With `cancel-in-progress: false` the default behaviour applies: "any existing
+# PENDING job or workflow in the same concurrency group will be canceled and the
+# new queued job or workflow will take its place". The release is ALWAYS
+# published after the tag is pushed, so the release run always arrives LAST and
+# replaces the pending tag-push run. The release wins, every time.
+#
+# The tag STAYS in this group's name, so two different release tags never compete.
+# The serialisation against the OTHER iOS pipelines happens one level down, on the
+# job (see `upload-ios-release.concurrency`).
+#
+# ⛔ THE COROLLARY CHANGES, and it is the right way round. The old comment said
+# "deliberately re-running the same tag supersedes a run already in flight". With
+# `cancel-in-progress: false` a re-run no longer supersedes a run in flight — it
+# QUEUES behind it and waits. For a production upload that is the correct
+# trade: superseding a half-finished upload to the App Store is far worse than
+# waiting for it. Story 16.62 makes the same change to the RC pipeline for the
+# same reason, and adds the guard that keeps the two in step.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -42,6 +70,21 @@ jobs:
   upload-ios-release:
     name: Upload iOS Release Build
     runs-on: macos-latest
+    # ⚠️ THE APP STORE CONNECT GROUP. `fastlane/Fastfile` reads the build number
+    # from App Store Connect at the START of the lane and uploads ~8 to 22 minutes
+    # later, so two iOS uploads that overlap read the SAME number and App Store
+    # Connect refuses the second one. The RC (beta-releases.yml) and the production
+    # upload (store-upload.yml) read the same counter, so all three must be in ONE
+    # group or they never see each other.
+    #
+    # `cancel-in-progress: false` is the point of the group: these uploads must NOT
+    # kill each other. Cancelling an upload midway is exactly the partial ship the
+    # Fastfile orders its steps to prevent, so a queued run waits its turn instead.
+    # The group name lives in `.github/ios-upload-serialisation.json` and
+    # `yarn check:ios-upload-serialisation` fails if the copies drift apart.
+    concurrency:
+      group: appstore-connect-upload
+      cancel-in-progress: false
     # `on.release` cannot filter by tag pattern, so the exclusion that used to
     # live entirely in `on.push.tags` is enforced here for release events. Belt
     # and braces before anything reaches production: the release must be flagged
