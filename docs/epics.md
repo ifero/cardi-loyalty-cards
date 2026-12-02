@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 232 # counted from `### Story` headings on 2026-11-30 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61)
+totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3611,6 +3611,35 @@ It is **narrower still** than watchOS was. On a round display it additionally in
 **What this deliberately does not do.** It does not raise the JDK: AGP 8.12 (the phone app's plugin) lists JDK 17 as its minimum and its default, the bundled NDK is validated against JDK 17, the app compiles to Java 17 bytecode, and the phone build's native half has to keep working for the RC, the nightly and the store upload too — moving to 21 or 24 is a separate change with its own validation. It does not pin `runs-on`: `ubuntu-latest` is right for a workflow that should track the image, and pinning the image would hide the next bump rather than survive it; the JDK pin pins the one thing the image changed that the build depends on. It does not touch the app's source, the catalogue or the native projects — **nothing in the repository is wrong; the environment was.**
 
 **Notes:** the evidence table, the per-run JVM/kernel/Gradle/NDK/CMake readings and the upstream citations live in [`docs/sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md`](sprint-artifacts/stories/16-61-pin-jdk-17-for-android-adhoc-build.md).
+
+### Story 16.64: A daily triage that checks every Dependabot bump with expo-doctor before it is merged
+
+**As a** maintainer of the dependency set, **I want** every Dependabot pull request checked against the current dependencies before it is merged, **So that** an incompatible bump is caught by a check rather than by an install.
+
+Found with **13 open Dependabot PRs** on the repository — none touched in months, several years old, and none of them verified.
+
+**The check must be a diff, not a verdict.** `expo-doctor` is never green on this project: on `main` it already reports **4 failed checks** and **22 packages** behind the SDK's expected versions, plus a schema complaint about `ios.minimumOsVersion`, an unmaintained `react-native-edge-to-edge` and two local packages with no React Native Directory metadata. A check that asks _"does doctor fail?"_ would close every Dependabot PR on sight. The right question is _"does this PR make doctor WORSE than main?"_.
+
+**The install is not optional.** `expo-doctor` resolves the SDK from the **installed** `node_modules/expo`, not from `package.json` — a bump is invisible until the dependencies have actually been installed. A check that skips the install measures nothing.
+
+**What the check does, per PR:** a worktree at the PR's head (so parallel checks cannot collide and the main checkout is never touched) → `yarn install --frozen-lockfile` on the PR's own lockfile → `expo-doctor` there → `expo-doctor` on `main` **with main's own installed tree**, because the comparison is about installed versions → a **diff** of the two reports.
+
+**What counts as a regression:** a failing check `main` does not also fail; a package `main` had aligned and the PR now reports out of date; a package whose installed version moved **off** the range the SDK expects; a new schema error; a new React Native Directory issue.
+
+**Rule 3 is the one that matters most**, and the reason a package-set diff is not enough: a bump that lands a package on a **different** version changes the `found` column even when that package was **already** listed as out of date — and on this project all 22 tracked packages are already behind, so comparing only the _set_ would miss every one of them. The range semantics (`~55.0.23` → `>=55.0.23, <55.1.0`; `^0.2.3` pins the minor; `0.83.10` is exact) are pinned by **25 unit-test cases**, because a wrong answer there decides whether a PR is merged or closed.
+
+**The decision, and the one thing it must never do:** no regression → approve and merge, after the PR's own CI is confirmed green; a regression → comment naming the package, `main`'s version, the PR's version and the expected range, then close it; **the check could not run → do neither**. An errored check is not a pass, and a triage that merges on _"the check did not complain"_ would merge exactly the bumps the check exists to catch.
+
+**Acceptance Criteria:**
+
+- **AC1 — the check is a diff against the baseline, never an absolute verdict.** The baseline's own 4 failed checks and 22 out-of-date packages are recorded and are not treated as regressions.
+- **AC2 — the check installs the PR's dependencies before running `expo-doctor`,** because the doctor resolves the SDK from the installed tree and a bump is otherwise invisible.
+- **AC3 — the baseline is measured with its OWN installed tree,** not with the PR's or a stale one.
+- **AC4 — a version that moves OFF the expected range is caught,** including for packages that were already listed as out of date. The range semantics are pinned by 25 unit-test cases.
+- **AC5 — an errored check is neither a pass nor a failure.** The three outcomes are `clean`, `regression` and `error`, and `error` leaves the PR untouched.
+- **AC6 — the check runs in a worktree,** so a daily run cannot disturb the main checkout or collide with another run.
+
+**Notes:** the check was run against real Dependabot PRs — #283 (`zod` 4.4.1 → 4.6.6) and #279 (`storybook` 10.4.6 → 10.6.2) both report `clean` — and a **negative** case was constructed by downgrading `expo-image-picker` from `55.0.19` to `15.0.7` (a 40-major-version drop), which the comparison reported both as the installed version moving off the expected range and as 21 packages leaving the tracked set. The daily triage itself is **not** a repository artefact — it is a scheduled Hermes job, and its instructions live in the job; what is in the repository is the part worth reviewing: the check itself, so that the decision it makes is reproducible and its semantics testable rather than embedded in a prompt. The triage uses the REST API for approve, comment and close, because the repository's token lacks the `read:org` scope that `gh pr review --approve` needs.
 
 ## Epic 17: Apple Wallet Pass Support
 
