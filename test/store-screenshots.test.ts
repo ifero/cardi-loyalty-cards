@@ -16,6 +16,8 @@ import { COLOR_TYPE_RGB, readHeader } from './png-scanlines';
  * The rules, from Apple's "Screenshot specifications" and Google's "Add preview assets":
  *
  *   App Store  iPhone 6.9"        1320 x 2868 portrait                    3 to 6 per locale (story)
+ *   App Store  iPhone 6.3"        1206 x 2622 portrait (Dynamic Island    3 to 6 per locale (story)
+ *              (required slot)    medium, the slot Apple requires)
  *   App Store  Apple Watch        422 x 514 (Ultra 3, the largest size)   2 per locale (story)
  *   Play       phone              9:16, each side 320 to 3840 px          3 to 6 per locale (story)
  *   Play       Wear OS            1:1, 384 to 3840 px (story: above 384)  2 per locale (story)
@@ -48,6 +50,14 @@ const SETS: SetRule[] = [
   },
   {
     store: 'app-store',
+    set: 'iphone63',
+    min: 3,
+    max: 6,
+    fits: (w, h) => w === 1206 && h === 2622,
+    rule: '1206 x 2622'
+  },
+  {
+    store: 'app-store',
     set: 'watch',
     min: 2,
     max: 2,
@@ -72,7 +82,7 @@ const SETS: SetRule[] = [
   }
 ];
 
-const FILE_NAME = /^(iphone|watch|phone|wear)-\d{2}-[a-z0-9-]+\.png$/;
+const FILE_NAME = /^(iphone|iphone63|watch|phone|wear)-\d{2}-[a-z0-9-]+\.png$/;
 
 const filesIn = (store: string, locale: string): string[] => {
   const dir = join(DIR, store, locale);

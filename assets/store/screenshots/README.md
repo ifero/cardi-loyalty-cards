@@ -10,15 +10,28 @@ no-alpha rules.
 
 ## Which file goes in which slot
 
-| Folder              | Files             | Console slot                                           | Size        |
-| ------------------- | ----------------- | ------------------------------------------------------ | ----------- |
-| `app-store/<lang>/` | `iphone-NN-*.png` | iPhone 6.9" display                                    | 1320 × 2868 |
-| `app-store/<lang>/` | `watch-NN-*.png`  | Apple Watch (Ultra 3, the largest size)                | 422 × 514   |
-| `play/<lang>/`      | `phone-NN-*.png`  | Phone screenshots                                      | 9:16        |
-| `play/<lang>/`      | `wear-NN-*.png`   | Wear OS screenshots (Advanced settings → Form factors) | 480 × 480   |
+| Folder              | Files               | Console slot                                                | Size        |
+| ------------------- | ------------------- | ----------------------------------------------------------- | ----------- |
+| `app-store/<lang>/` | `iphone-NN-*.png`   | iPhone 6.9" display (Dynamic Island, large)                 | 1320 × 2868 |
+| `app-store/<lang>/` | `iphone63-NN-*.png` | iPhone 6.3" display (Dynamic Island, medium) — **required** | 1206 × 2622 |
+| `app-store/<lang>/` | `watch-NN-*.png`    | Apple Watch (Ultra 3, the largest size)                     | 422 × 514   |
+| `play/<lang>/`      | `phone-NN-*.png`    | Phone screenshots                                           | 9:16        |
+| `play/<lang>/`      | `wear-NN-*.png`     | Wear OS screenshots (Advanced settings → Form factors)      | 480 × 480   |
 
 `en` is App Store "English (U.S.)" and Play `en-US`; `it` is App Store "Italiano" and Play `it-IT`.
-Upload in file-name order. No iPad set: the app is iPhone-only (`supportsTablet: false`).
+Upload in file-name order.
+
+Apple's screenshot specifications (checked 2026-12-02) make **iPhone with Dynamic Island (medium
+display)** the one required iPhone slot (1179 × 2556 or 1206 × 2622), and do not say the 6.9" set
+is scaled down into it. The `iphone63-*` files are the `iphone-*` captures resampled to 2622 px tall
+with `sips` and centre-cropped to 1206 px wide (about half a pixel per side), then flattened:
+
+```bash
+sips --resampleHeight 2622 iphone-NN-x.png --out iphone63-NN-x.png && sips -c 2622 1206 iphone63-NN-x.png
+node scripts/flatten-store-screenshots.mjs assets/store/screenshots/app-store/<lang>/iphone63-*.png
+```
+
+Recapture or regenerate both sets together. No iPad set: the app is iPhone-only (`supportsTablet: false`).
 
 ## The demo card set
 
