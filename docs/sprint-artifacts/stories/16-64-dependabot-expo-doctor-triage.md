@@ -3,7 +3,7 @@ baseline_commit: 'f78e382a19a96b9cb8fbc30fdd6e0d7d9d0d804f'
 title: 'A daily triage that checks every Dependabot bump with expo-doctor before it is merged'
 type: 'chore'
 created: '2026-12-01'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
