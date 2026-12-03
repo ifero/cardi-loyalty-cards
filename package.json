@@ -31,6 +31,7 @@
     "expo-doctor:report": "node scripts/expo-doctor-report.mjs",
     "expo-doctor:compare": "node scripts/expo-doctor-compare.mjs",
     "check:dependabot-pr": "bash scripts/check-dependabot-pr.sh",
+    "check:ios-upload-serialisation": "node scripts/check-ios-upload-serialisation.mjs",
     "check:no-tests-folders": "node scripts/check-no-tests-folders.mjs",
     "check:native-patches": "node scripts/verify-native-patches.mjs",
     "check:native-strings": "node scripts/verify-native-strings.mjs",

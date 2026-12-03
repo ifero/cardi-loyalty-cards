@@ -1,0 +1,73 @@
+{
+  "$comment": [
+    "THE SINGLE SOURCE OF TRUTH for 'may an iOS upload run right now?' (Story 16.62).",
+    "",
+    "WHY THIS FILE EXISTS.",
+    "App Store Connect has ONE build number counter, and all three iOS pipelines read it from",
+    "the same place — `next_ios_build_number` in fastlane/Fastfile reads the latest TestFlight",
+    "build and adds one. So two uploads that OVERLAP read the same number and the second one",
+    "is refused by App Store Connect with a duplicate-build error.",
+    "",
+    "The window is wide: the number is read at the START of the Fastlane lane, and the upload",
+    "that consumes it happens roughly 8 to 22 minutes later, after a full Xcode build. So an",
+    "RC, a nightly and a store upload that start within ~20 minutes of each other collide.",
+    "",
+    "Nothing prevented that. Each workflow had its own `concurrency` group, and those groups",
+    "are per-workflow, so the three pipelines never saw each other. fastlane/Fastfile documents",
+    "the hazard in prose and asks a human to 'never let a release overlap a nightly or RC run'.",
+    "A discipline that depends on nobody being in a hurry is not a lock.",
+    "",
+    "THE FIX: all three upload-capable iOS workflows share ONE concurrency group, so GitHub",
+    "",
+    "WHY THE GROUP IS ON THE JOB AND NOT ON THE WORKFLOW.",
+    "The workflow-level group has a DIFFERENT job and must be left alone: it keeps the TAG in",
+    "the group name, so two different RC tags never compete (each tag is an independent",
+    "release), while still letting the release publication win over the tag-push for the SAME",
+    "tag. The upload group is per-JOB, one level down, and is shared across workflows. Both",
+    "levels are needed; they solve two different problems.",
+    "serialises them — the next run queues behind the one that is uploading.",
+    "",
+    "`cancel-in-progress: false` is the whole point. These groups must NOT cancel each other:",
+    "cancelling an upload midway is exactly the partial-ship state the Fastfile orders its",
+    "steps to prevent. A queued run waits its turn instead.",
+    "",
+    "WHY THE GROUP IS A LITERAL AND NOT A FILE REFERENCE.",
+    "`concurrency.group` cannot read an external file — GitHub evaluates it before the job",
+    "starts, with no file access. So the group string has to be written into each workflow.",
+    "That duplication is irreducible, exactly like `on.push.paths` (see build-path-filters.json),",
+    "so it is made LOUD instead: `yarn check:ios-upload-serialisation` fails when the three",
+    "workflows disagree about the group, or when one of them uploads to App Store Connect",
+    "without joining the group at all.",
+    "",
+    "Edit here first, then mirror into the workflows the guard names.",
+    "",
+    "JSON, not YAML, on purpose: no YAML parser is a declared dependency of this repo, and",
+    "every script under scripts/ imports node builtins only. JSON.parse is one.",
+    "",
+    "`$comment` keys are documentation and are stripped by loadConfig()."
+  ],
+  "group": "appstore-connect-upload",
+  "workflows": [
+    {
+      "file": ".github/workflows/beta-releases.yml",
+      "job": "ios-testflight-beta",
+      "what": "the RC build, uploaded to TestFlight by `fastlane ios beta`"
+    },
+    {
+      "file": ".github/workflows/nightly-builds.yml",
+      "job": "ios",
+      "what": "the nightly build, uploaded to TestFlight by `fastlane ios nightly`"
+    },
+    {
+      "file": ".github/workflows/store-upload.yml",
+      "job": "upload-ios-release",
+      "what": "the production build, uploaded to the App Store by `fastlane ios upload_release`"
+    }
+  ],
+  "excluded": [
+    {
+      "file": ".github/workflows/ios-release.yml",
+      "reason": "the AdHoc build never uploads to App Store Connect — it produces an IPA artifact and stops. It reads no build number, so it cannot collide with an upload, and joining the group would needlessly delay it."
+    }
+  ]
+}

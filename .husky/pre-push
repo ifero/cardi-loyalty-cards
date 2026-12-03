@@ -27,6 +27,13 @@ yarn wear:catalogue:check || exit 1
 echo "Checking the build path filters are in sync..."
 yarn check:build-path-filters || exit 1
 
+# App Store Connect has one build-number counter, and the RC, the nightly and the store
+# upload all read it. They share one concurrency group so they cannot overlap, and the
+# group name is duplicated into each workflow because `concurrency.group` cannot read a
+# file — so the copies are checked (Story 16.62).
+echo "Checking the iOS uploads are serialised..."
+yarn check:ios-upload-serialisation || exit 1
+
 echo "Running lint..."
 yarn lint || exit 1
 

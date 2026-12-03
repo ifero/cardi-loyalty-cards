@@ -138,6 +138,18 @@ jobs:
       - name: Check the build path filters are in sync
         run: yarn check:build-path-filters
 
+      # App Store Connect has ONE build-number counter, and the RC, the nightly and
+      # the store upload all read it and add one. Two uploads that overlap read the
+      # SAME number and Apple refuses the second. The three workflows each carry
+      # their own `concurrency.group`, and groups are per-workflow, so before this
+      # gate they never saw each other — the Fastfile documented the hazard and
+      # asked a human to avoid it. `concurrency.group` cannot reference an external
+      # file, so the group name is duplicated into each workflow; this gate fails
+      # when the copies drift, or when a new workflow starts uploading without
+      # joining (Story 16.62).
+      - name: Check the iOS uploads are serialised
+        run: yarn check:ios-upload-serialisation
+
       - name: Check the story catalogue matches the sprint tracker
         run: yarn check:story-catalogue-sync
 

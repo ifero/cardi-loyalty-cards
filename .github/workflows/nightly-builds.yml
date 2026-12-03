@@ -69,6 +69,10 @@ on:
 # would also let two runs upload to the same Play track and TestFlight concurrently — racing
 # track edits and burning two version codes. Mutual exclusion is the more important property;
 # if a dispatch is dropped, re-run it.
+# This group is the NIGHTLY's own — one nightly at a time, across both entry
+# points. The serialisation against the OTHER iOS pipelines happens one level down,
+# on the `ios` job (see `ios.concurrency`), which shares the App Store Connect
+# group with the RC and the production upload.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -197,6 +201,21 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.build_ios == 'true'
     runs-on: macos-latest
+    # ⚠️ THE APP STORE CONNECT GROUP. `fastlane/Fastfile` reads the build number
+    # from App Store Connect at the START of the lane and uploads ~8 to 22 minutes
+    # later, so two iOS uploads that overlap read the SAME number and App Store
+    # Connect refuses the second one. The RC (beta-releases.yml) and the production
+    # upload (store-upload.yml) read the same counter, so all three must be in ONE
+    # group or they never see each other.
+    #
+    # `cancel-in-progress: false` is the point of the group: these uploads must NOT
+    # kill each other. Cancelling an upload midway is exactly the partial ship the
+    # Fastfile orders its steps to prevent, so a queued run waits its turn instead.
+    # The group name lives in `.github/ios-upload-serialisation.json` and
+    # `yarn check:ios-upload-serialisation` fails if the copies drift apart.
+    concurrency:
+      group: appstore-connect-upload
+      cancel-in-progress: false
     # The existing release jobs set no timeout, so a hung macOS job can burn the 360-minute
     # default at a 10x multiplier. An unattended nightly must not be able to do that.
     timeout-minutes: 90

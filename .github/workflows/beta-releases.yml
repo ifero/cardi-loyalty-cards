@@ -24,9 +24,36 @@ on:
 # event, so a tag that fires both collapses to a single run. The loser is
 # cancelled seconds after queuing — during runner setup, ~20 minutes before any
 # upload — so no partial build ever reaches TestFlight or Play.
+#
+# ⚠️ THIS GROUP IS PER-TAG, and `cancel-in-progress` IS `false` ON PURPOSE, and
+# that is what makes the winner DETERMINISTIC instead of a race.
+#
+# The two triggers fire for the same tag: the tag-push (the fallback, for a bare
+# `git push --tags`) and the release publication (the reliable one). Both runs are
+# created in the SAME SECOND — measured on rc.18, rc.20, rc.21 and rc.23 — so
+# neither is reliably "first". With `cancel-in-progress: true` the NEWEST run
+# cancels whichever run is ALREADY RUNNING, and which one that is depends on the
+# dispatch order GitHub happened to pick. Measured outcome: the release won on
+# rc.20 and rc.21, and the tag-push won on rc.18 and rc.23. A coin flip, on a
+# pipeline that uploads to TestFlight.
+#
+# With `cancel-in-progress: false` the default behaviour applies: "any existing
+# PENDING job or workflow in the same concurrency group will be canceled and the
+# new queued job or workflow will take its place". The release is ALWAYS
+# published after the tag is pushed (measured: rc.23's tag was created at 13:17:47
+# and published at 13:34:21; rc.20's at 05:03:53 and 05:04:59), so the release
+# run is always the one that arrives LAST and replaces the pending tag-push run.
+# The release wins, every time.
+#
+# The tag STAYS in the group name, so two different RC tags never compete — each
+# tag is an independent release. The serialisation against the OTHER iOS pipelines
+# happens one level down, on the job (see `ios-testflight-beta.concurrency`).
+#
+# The loser is cancelled seconds after queuing — during runner setup, ~20 minutes
+# before any upload — so no partial build ever reaches TestFlight or Play.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -35,6 +62,28 @@ jobs:
   ios-testflight-beta:
     name: Build iOS TestFlight (RC)
     runs-on: macos-latest
+    # ⚠️ THE APP STORE CONNECT GROUP lives HERE, on the job, not on the workflow.
+    #
+    # `fastlane/Fastfile` reads the build number from App Store Connect at the START
+    # of the lane and uploads ~8 to 22 minutes later, so two iOS uploads that overlap
+    # read the SAME number and App Store Connect refuses the second one. The nightly
+    # and the store upload read the same counter, so this job and those two must be
+    # in ONE group or they never see each other.
+    #
+    # It is on the JOB and not on the workflow because the workflow-level group has a
+    # different job: it must keep the TAG in the group name, so that two different RC
+    # tags never compete (each tag is an independent release), while still letting
+    # the release publication win over the tag-push for the SAME tag. Two levels, two
+    # different jobs, both needed.
+    #
+    # `cancel-in-progress: false` is the point of the group: these uploads must NOT
+    # kill each other. Cancelling an upload midway is exactly the partial ship the
+    # Fastfile orders its steps to prevent, so a queued run waits its turn instead.
+    # The group name lives in `.github/ios-upload-serialisation.json` and
+    # `yarn check:ios-upload-serialisation` fails if the copies drift apart.
+    concurrency:
+      group: appstore-connect-upload
+      cancel-in-progress: false
     # `on.release` cannot filter by tag pattern, so the RC selection that used to
     # live entirely in `on.push.tags` is enforced here for release events. Push
     # runs are already scoped by the tag pattern; dispatch is deliberate.
