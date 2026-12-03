@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64)
+totalStories: 234 # counted from `### Story` headings on 2026-12-03 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 1 by Story 16.67)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3640,6 +3640,32 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 - **AC6 — the check runs in a worktree,** so a daily run cannot disturb the main checkout or collide with another run.
 
 **Notes:** the check was run against real Dependabot PRs — #283 (`zod` 4.4.1 → 4.6.6) and #279 (`storybook` 10.4.6 → 10.6.2) both report `clean` — and a **negative** case was constructed by downgrading `expo-image-picker` from `55.0.19` to `15.0.7` (a 40-major-version drop), which the comparison reported both as the installed version moving off the expected range and as 21 packages leaving the tracked set. The daily triage itself is **not** a repository artefact — it is a scheduled Hermes job, and its instructions live in the job; what is in the repository is the part worth reviewing: the check itself, so that the decision it makes is reproducible and its semantics testable rather than embedded in a prompt. The triage uses the REST API for approve, comment and close, because the repository's token lacks the `read:org` scope that `gh pr review --approve` needs.
+
+### Story 16.67: Stop caching node_modules — a restored tree made every Storybook build fail
+
+**As a** maintainer of the CI pipeline, **I want** the dependency tree CI builds to always match the lockfile, **So that** a dependency bump cannot fail for a reason that has nothing to do with the bump.
+
+Found when every Dependabot merge started failing on the Chromatic pipeline — **and so did every push to `main`**, which is what ruled out the Dependabot bumps as the cause. The error was `TypeError: _lruCache is not a constructor`, from a package that had not changed. The bumps were the _victims_, not the cause.
+
+**The mechanism, proved in a worktree.** `@babel/helper-compilation-targets@7.29.7` declares `lru-cache ^5.1.1`, and `lru-cache@5` exports the class as a **callable default** (`module.exports = LRUCache`), while `lru-cache@10` and `@11` export it as a **named** export (`exports.LRUCache`) — not callable as a constructor. The tree is built so the helper gets its **nested** copy, next to the hoisted `lru-cache@10.4.3`:
+
+- a **clean install** produces that tree → the Storybook build completes successfully;
+- an install **over an existing tree** does not: delete the nested copy, run `yarn install --frozen-lockfile` over the existing `node_modules`, and Yarn reports success in 0.91 s while the nested copy is **still missing** — the helper resolves the hoisted v10 and the build fails with the exact CI error.
+
+**Yarn 1 does not re-resolve onto an existing tree.** It trusts what is already there, so a restored cache can carry a hoisting decision the current lockfile no longer agrees with. **That is the bug, and the CI cache is what turns it on.** `@babel/core` was bumped 7.29.0 → 7.29.6 by Dependabot (#333), pulling `@babel/core@7.29.7` → `helper-compilation-targets@7.29.7` — the commit whose tree shape changed. It is a **trigger**, not a cause: the defect was latent before it, and the same fix applies to all three workflows that cache `node_modules`.
+
+**The fix:** stop caching `node_modules`. `setup-node` with `cache: 'yarn'` already caches the Yarn download cache — the tarballs — which is the part that actually saves time, while the tree is rebuilt by `yarn install --frozen-lockfile` and therefore always matches the lockfile. The cache **key is unchanged**, so the existing tarball cache is reused and only the tree is dropped.
+
+**Deliberately not done:** not a `resolutions` pin (it would hide this instance and leave the next export-shape change to fail the same way — the tree itself was the defect); not a bump of the `sdk55` salt (that mechanism was **working as intended** — it invalidated the _primary_ key; the problem is the `restore-keys` fallback, which restores a tree from _any_ earlier lockfile); Yarn 1 has no `--check-cache` flag.
+
+**Acceptance Criteria:**
+
+- **AC1 — `node_modules` is no longer in any CI cache path.** The three workflows cache `~/.cache/yarn` only.
+- **AC2 — the tree CI builds always matches the lockfile,** because it is rebuilt by `yarn install --frozen-lockfile` over an empty directory every time.
+- **AC3 — the Yarn download cache is still used,** so the fix does not cost the time it saves: the cache key is unchanged.
+- **AC4 — the mechanism is reproduced and the fix is verified,** not inferred: the failing tree was reproduced locally, and a clean install was shown to restore it and make the build pass.
+
+**Notes:** the useful part of the original report was not the Dependabot part: **Chromatic was failing on `main` too**. A pipeline that fails on `main` as well is failing on the pipeline, not on the change.
 
 ## Epic 17: Apple Wallet Pass Support
 
