@@ -1,4 +1,18 @@
-totalStories: 234 # counted from `### Story` headings on 2026-12-03 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 1 by Story 16.62)
+---
+stepsCompleted: [1, 2, 3, 4]
+inputDocuments:
+  - 'docs/prd.md'
+  - 'docs/architecture.md'
+  - 'docs/ux-design-specification.md'
+workflowType: 'epics-stories'
+lastStep: 4
+workflowComplete: true
+completedDate: '2025-01-03'
+project_name: 'myLoyaltyCards'
+user_name: 'Ifero'
+date: '2025-01-03'
+totalEpics: 24
+totalStories: 234 # counted from `### Story` headings on 2026-12-03 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 1 by Story 16.63)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3626,7 +3640,7 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 - **AC6 — the check runs in a worktree,** so a daily run cannot disturb the main checkout or collide with another run.
 
 **Notes:** the check was run against real Dependabot PRs — #283 (`zod` 4.4.1 → 4.6.6) and #279 (`storybook` 10.4.6 → 10.6.2) both report `clean` — and a **negative** case was constructed by downgrading `expo-image-picker` from `55.0.19` to `15.0.7` (a 40-major-version drop), which the comparison reported both as the installed version moving off the expected range and as 21 packages leaving the tracked set. The daily triage itself is **not** a repository artefact — it is a scheduled Hermes job, and its instructions live in the job; what is in the repository is the part worth reviewing: the check itself, so that the decision it makes is reproducible and its semantics testable rather than embedded in a prompt. The triage uses the REST API for approve, comment and close, because the repository's token lacks the `read:org` scope that `gh pr review --approve` needs.
-=======
+
 ### Story 16.62: Three iOS upload pipelines read one App Store Connect build number, and nothing stopped them from colliding
 
 **As a** maintainer of the iOS release pipeline, **I want** the three pipelines that upload to App Store Connect to be unable to overlap, **So that** a release is never refused by Apple because two of our own runs picked the same build number.
@@ -3651,6 +3665,12 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 - **AC6 — the trade-off is documented where it is paid,** in the `store-upload.yml` comment.
 
 **Notes:** `concurrency.group` cannot reference an external file — GitHub evaluates it before the job starts, with no file access — so the group name must be written into each workflow by hand. That duplication is irreducible, exactly like `on.push.paths`, so it is made LOUD instead: `.github/ios-upload-serialisation.json` is the single source of truth, and `yarn check:ios-upload-serialisation` fails when the copies drift. The full analysis lives in [`docs/sprint-artifacts/stories/16-62-serialise-ios-uploads-to-app-store-connect.md`](sprint-artifacts/stories/16-62-serialise-ios-uploads-to-app-store-connect.md).
+
+## Epic 17: Apple Wallet Pass Support
+
+Evaluate (feasibility-first) letting users add loyalty cards to Apple Wallet. Parked until a spike de-risks it.
+
+This epic is parked. Before any build story is written, a feasibility spike must resolve the signing, native-integration, and App Store review unknowns below. No implementation work should begin until the spike reports back and the epic is un-parked.
 
 ## Epic 17: Apple Wallet Pass Support
 
