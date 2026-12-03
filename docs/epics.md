@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 233 # counted from `### Story` headings on 2026-12-01 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64)
+totalStories: 235 # counted from `### Story` headings on 2026-12-03 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3640,6 +3640,32 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 - **AC6 — the check runs in a worktree,** so a daily run cannot disturb the main checkout or collide with another run.
 
 **Notes:** the check was run against real Dependabot PRs — #283 (`zod` 4.4.1 → 4.6.6) and #279 (`storybook` 10.4.6 → 10.6.2) both report `clean` — and a **negative** case was constructed by downgrading `expo-image-picker` from `55.0.19` to `15.0.7` (a 40-major-version drop), which the comparison reported both as the installed version moving off the expected range and as 21 packages leaving the tracked set. The daily triage itself is **not** a repository artefact — it is a scheduled Hermes job, and its instructions live in the job; what is in the repository is the part worth reviewing: the check itself, so that the decision it makes is reproducible and its semantics testable rather than embedded in a prompt. The triage uses the REST API for approve, comment and close, because the repository's token lacks the `read:org` scope that `gh pr review --approve` needs.
+
+### Story 16.65: VoiceOver, Voice Control and Reduce Motion gaps block the Accessibility Nutrition Labels
+
+**As a** VoiceOver, Voice Control or Reduce Motion user, **I want** every common task in Cardì to work with the feature I rely on, **So that** the app can honestly declare those Accessibility Nutrition Labels on the App Store.
+
+Found by an audit on 2026-12-02 against Apple's label criteria (a feature may be claimed only if all common tasks work with it).
+
+**Acceptance Criteria:**
+
+- **AC1 — the watch complication is one VoiceOver element** reading "Loyalty card: <name>" or "Open Cardì".
+- **AC2 — accessible names start with the visible text** (WCAG 2.5.3) for Send Reset Code and ModeOptionCard.
+- **AC3 — the onboarding carousel** drops its unsupported adjustable role, announces page changes, and marks slide titles as headers.
+- **AC4 — Reduce Motion is honoured** by the carousel's Next button and the watch card-list sort.
+
+**Notes:** spec at `docs/sprint-artifacts/stories/16-65-a11y-voiceover-voice-control-gaps.md`.
+
+### Story 16.66: Every common task works with Larger Text at iOS AX3
+
+**As a** user who needs larger text, **I want** every common task to work at iOS AX3 (about 235%), **So that** Cardì can declare the Larger Text label, whose bar is 200%.
+
+**Acceptance Criteria:**
+
+- **AC1 — the known breaks from `docs/audit/issue-audit-2026-11-25.md` are fixed:** Button wrap alignment, DetailRow one-line truncation, SearchBar fixed height, SortFilterRow overlap, the multi-code BottomSheet picker showing no rows, and auth headings and code digits overflowing.
+- **AC2 — every common task is checked at AX3** on iPhone.
+
+**Notes:** split from Story 16.65 so that story's small fixes are not held back by the layout work.
 
 ## Epic 17: Apple Wallet Pass Support
 
