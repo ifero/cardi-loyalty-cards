@@ -124,7 +124,6 @@ const ForgotPasswordScreen = () => {
       keepFocusedFieldInView
       primaryAction={{
         label: t('auth.forgotPassword.sendResetCode'),
-        accessibilityLabel: t('auth.accessibility.sendResetCode'),
         busyLabel: t('auth.busy.forgotPassword'),
         onPress: () => void handleSendReset(),
         busy: loading,
