@@ -3640,7 +3640,7 @@ Found with **13 open Dependabot PRs** on the repository — none touched in mont
 - **AC6 — the check runs in a worktree,** so a daily run cannot disturb the main checkout or collide with another run.
 
 **Notes:** the check was run against real Dependabot PRs — #283 (`zod` 4.4.1 → 4.6.6) and #279 (`storybook` 10.4.6 → 10.6.2) both report `clean` — and a **negative** case was constructed by downgrading `expo-image-picker` from `55.0.19` to `15.0.7` (a 40-major-version drop), which the comparison reported both as the installed version moving off the expected range and as 21 packages leaving the tracked set. The daily triage itself is **not** a repository artefact — it is a scheduled Hermes job, and its instructions live in the job; what is in the repository is the part worth reviewing: the check itself, so that the decision it makes is reproducible and its semantics testable rather than embedded in a prompt. The triage uses the REST API for approve, comment and close, because the repository's token lacks the `read:org` scope that `gh pr review --approve` needs.
-=======
+
 ### Story 16.63: The iOS beta release jobs that were "cancelled" were never acquired — macOS runner capacity, not a bug
 
 **As a** maintainer of the iOS release pipeline, **I want** to know why the beta release iOS job was cancelled after exactly fifteen minutes, **So that** the next person to see it does not go looking for a bug in the build.
@@ -3680,6 +3680,12 @@ The control confirms the reading: the **successful** iOS AdHoc job of the same d
 - **AC6 — the safe response is stated, with its dependency:** re-run, and note that it is safe **because** Story 16.62 serialises the three upload jobs.
 
 **Notes:** the full diagnosis, with every job id and the measured timeline, lives in [`docs/sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md`](sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md).
+
+## Epic 17: Apple Wallet Pass Support
+
+Evaluate (feasibility-first) letting users add loyalty cards to Apple Wallet. Parked until a spike de-risks it.
+
+This epic is parked. Before any build story is written, a feasibility spike must resolve the signing, native-integration, and App Store review unknowns below. No implementation work should begin until the spike reports back and the epic is un-parked.
 
 ## Epic 17: Apple Wallet Pass Support
 
