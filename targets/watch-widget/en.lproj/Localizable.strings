@@ -11,3 +11,4 @@
 "watch.widget.complication.recommendation.open_app" = "Open app";
 "watch.widget.complication.recommendation.show_format" = "Show %@";
 "watch.widget.complication.app_name" = "Cardì";
+"watch.widget.complication.accessibility.card_format" = "Loyalty card: %@";
