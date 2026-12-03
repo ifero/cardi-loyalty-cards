@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
   type ListRenderItemInfo
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { completeFirstLaunch, isFirstLaunch } from '@/core/settings/settings-repository';
@@ -58,6 +59,7 @@ const FeatureHighlightsScreen = () => {
   const { width: windowWidth } = useWindowDimensions();
   const slideWidth = Math.max(1, windowWidth);
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const flatListRef = React.useRef<FlatList<Slide>>(null);
   const { currentIndex, next, goTo, isLast, total } = useHighlightPagination();
   const slides = React.useMemo<Slide[]>(
@@ -97,6 +99,23 @@ const FeatureHighlightsScreen = () => {
     AccessibilityInfo.announceForAccessibility?.(t('onboarding.highlights.screenAnnouncement'));
   }, [t]);
 
+  // The carousel is not an adjustable control, so VoiceOver hears of a page change here instead:
+  // once per change, by Next or by a swipe that settles on another page, and never on mount.
+  const announcedIndex = React.useRef(currentIndex);
+  React.useEffect(() => {
+    if (announcedIndex.current === currentIndex) {
+      return;
+    }
+    announcedIndex.current = currentIndex;
+    AccessibilityInfo.announceForAccessibility?.(
+      t('onboarding.highlights.pageAnnouncement', {
+        title: slides[currentIndex]?.title ?? '',
+        current: currentIndex + 1,
+        total
+      })
+    );
+  }, [currentIndex, slides, t, total]);
+
   const finishOnboarding = () => {
     completeFirstLaunch();
     router.replace('/');
@@ -110,7 +129,7 @@ const FeatureHighlightsScreen = () => {
 
     const nextIndex = currentIndex + 1;
     next();
-    flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+    flatListRef.current?.scrollToIndex({ index: nextIndex, animated: !reduceMotion });
   };
 
   const renderSlide = ({ item, index }: ListRenderItemInfo<Slide>) => (
@@ -153,11 +172,7 @@ const FeatureHighlightsScreen = () => {
         </Pressable>
       </View>
 
-      <View
-        style={styles.carousel}
-        accessibilityRole="adjustable"
-        accessibilityHint={t('onboarding.highlights.swipeAccessibilityHint')}
-      >
+      <View style={styles.carousel}>
         <FlatList
           ref={flatListRef}
           testID="highlights-flatlist"

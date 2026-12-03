@@ -81,7 +81,7 @@ export const en = {
     },
     modeOption: {
       recommended: 'Recommended',
-      recommendedAccessibilitySuffix: '. Recommended option.',
+      recommendedAccessibilitySuffix: 'Recommended option.',
       accessibilityHint: 'Double tap to select this storage option'
     },
     infoTooltip: {
@@ -98,7 +98,7 @@ export const en = {
       screenAnnouncement: 'Feature highlights',
       skipAccessibilityLabel: 'Skip feature highlights',
       skip: 'Skip',
-      swipeAccessibilityHint: 'Swipe left or right to move through feature highlights',
+      pageAnnouncement: '{{title}}, page {{current}} of {{total}}',
       paginationAccessibilityLabel: 'Page {{current}} of {{total}}',
       next: 'Next',
       letsGo: "Let's go!",
@@ -372,7 +372,6 @@ export const en = {
       forgotPasswordEmailHint: 'Enter your email address to receive a reset code',
       confirmNewPasswordHint: 'Re-enter your new password to confirm',
       forgotPassword: 'Forgot password',
-      sendResetCode: 'Send password reset code',
       backToSignIn: 'Back to Sign In',
       verificationCodeLabel: '8-digit verification code',
       verificationCodeHint: 'Enter the 8-digit code from your email',

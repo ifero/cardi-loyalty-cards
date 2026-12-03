@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import CloudUpload from 'lucide-react-native/icons/cloud-upload';
 import Smartphone from 'lucide-react-native/icons/smartphone';
 
+import { changeAppLanguage } from '@/shared/i18n';
 import { DARK_THEME, IDENTITY_COLORS, LIGHT_THEME } from '@/shared/theme/colors';
 
-import { ModeOptionCard, getRecommendedPaddingTop } from './ModeOptionCard';
+import { ModeOptionCard, getRecommendedPaddingTop, joinSpokenSentences } from './ModeOptionCard';
 
 let mockTheme: typeof LIGHT_THEME | typeof DARK_THEME = LIGHT_THEME;
 let mockIsDark = false;
@@ -198,6 +199,93 @@ describe('ModeOptionCard', () => {
       'accessibilityLabel',
       'Keep cards on this device. Fast and private. Recommended option.'
     );
+  });
+
+  describe('spoken name (Story 16-65)', () => {
+    afterEach(async () => {
+      await act(async () => {
+        await changeAppLanguage('en');
+      });
+    });
+
+    const renderRecommended = (subtitle: string) =>
+      render(
+        <ModeOptionCard
+          testID="card"
+          icon={Smartphone}
+          title="Keep cards on this device"
+          subtitle={subtitle}
+          recommended
+          onPress={jest.fn()}
+        />
+      );
+
+    it.each<[string, string, string, string]>([
+      [
+        'en',
+        'with a trailing full stop',
+        'Fast and private. Your cards stay right here.',
+        'Keep cards on this device. Fast and private. Your cards stay right here. Recommended option.'
+      ],
+      [
+        'en',
+        'without one',
+        'Fast and private',
+        'Keep cards on this device. Fast and private. Recommended option.'
+      ],
+      [
+        'it',
+        'with a trailing full stop',
+        'Veloce e privato. Le tue carte restano qui.',
+        'Keep cards on this device. Veloce e privato. Le tue carte restano qui. Opzione consigliata.'
+      ],
+      [
+        'it',
+        'without one',
+        'Veloce e privato',
+        'Keep cards on this device. Veloce e privato. Opzione consigliata.'
+      ]
+    ])(
+      'separates title, subtitle and the recommendation by one full stop each in %s, %s',
+      async (language, _case, subtitle, expected) => {
+        await act(async () => {
+          await changeAppLanguage(language as 'en' | 'it');
+        });
+        renderRecommended(subtitle);
+
+        const label = screen.getByRole('button').props.accessibilityLabel as string;
+        expect(label).toBe(expected);
+        expect(label).not.toMatch(/\.\s*\./);
+      }
+    );
+
+    it('reads a card that is not recommended as title and subtitle, unchanged', () => {
+      renderCloud();
+
+      expect(screen.getByRole('button')).toHaveProp(
+        'accessibilityLabel',
+        'Sync across all devices. Create account'
+      );
+    });
+  });
+
+  it.each<[string[], string]>([
+    [['Title', 'Subtitle.', 'Recommended option.'], 'Title. Subtitle. Recommended option.'],
+    [['Title.', 'Subtitle', 'Recommended option.'], 'Title. Subtitle. Recommended option.'],
+    [['Title', 'Subtitle?', ''], 'Title. Subtitle?'],
+    [['Title', '  Subtitle.  '], 'Title. Subtitle.'],
+    [['Title', 'Subtitle."', 'Recommended option.'], 'Title. Subtitle." Recommended option.'],
+    [['Title', 'Subtitle.»', 'Recommended option.'], 'Title. Subtitle.» Recommended option.'],
+    [
+      ['Title', 'Subtitle (or not…)', 'Recommended option.'],
+      'Title. Subtitle (or not…) Recommended option.'
+    ],
+    [
+      ['Title', 'Subtitle (optional)', 'Recommended option.'],
+      'Title. Subtitle (optional). Recommended option.'
+    ]
+  ])('joins %j as one sentence each', (parts, expected) => {
+    expect(joinSpokenSentences(parts)).toBe(expected);
   });
 
   it('fires onPress', () => {

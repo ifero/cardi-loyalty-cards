@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import type { AnimationObject } from 'lottie-react-native';
+import { AccessibilityInfo, FlatList } from 'react-native';
 
 import { completeFirstLaunch, isFirstLaunch } from '@/core/settings/settings-repository';
 
+import { changeAppLanguage } from '@/shared/i18n';
 import { DARK_THEME, LIGHT_THEME } from '@/shared/theme/colors';
 
 import FeatureHighlightsScreen from './FeatureHighlightsScreen';
@@ -245,6 +247,116 @@ describe('FeatureHighlightsScreen', () => {
     fireEvent.press(screen.getByTestId('highlights-skip'));
     expect(completeFirstLaunch).toHaveBeenCalled();
     expect(replaceSpy).toHaveBeenCalledWith('/');
+  });
+
+  describe('assistive technology (Story 16-65)', () => {
+    /** Every announcement made, the screen's own on mount included. */
+    const announcements = (spy: jest.SpyInstance) => spy.mock.calls.map(([message]) => message);
+    const spyOnAnnounce = () =>
+      jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+
+    afterEach(async () => {
+      await act(async () => {
+        await changeAppLanguage('en');
+      });
+    });
+
+    it('claims no adjustable role and no swipe hint for the carousel', () => {
+      render(<FeatureHighlightsScreen />);
+
+      expect(screen.queryAllByRole('adjustable', HIDDEN)).toHaveLength(0);
+      expect(screen.queryAllByHintText(/swipe/i, HIDDEN)).toHaveLength(0);
+    });
+
+    it('announces only the screen on mount, never a page', () => {
+      const announce = spyOnAnnounce();
+      render(<FeatureHighlightsScreen />);
+
+      expect(announcements(announce)).toEqual(['Feature highlights']);
+    });
+
+    it('announces the new page once when Next is tapped', () => {
+      const announce = spyOnAnnounce();
+      render(<FeatureHighlightsScreen />);
+      announce.mockClear();
+
+      fireEvent.press(screen.getByTestId('highlight-next-button'));
+      expect(announcements(announce)).toEqual(['Scan or add manually, page 2 of 3']);
+
+      fireEvent.press(screen.getByTestId('highlight-next-button'));
+      expect(announcements(announce)).toEqual([
+        'Scan or add manually, page 2 of 3',
+        'Your data, your rules, page 3 of 3'
+      ]);
+    });
+
+    it('announces once when Next slides to a page and the scroll then settles on it', () => {
+      jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+      const announce = spyOnAnnounce();
+      render(<FeatureHighlightsScreen />);
+      announce.mockClear();
+
+      // iOS: Next's animated scroll ends in a momentum end on the page Next already moved to.
+      fireEvent.press(screen.getByTestId('highlight-next-button'));
+      swipeTo(1);
+
+      expect(announcements(announce)).toEqual(['Scan or add manually, page 2 of 3']);
+    });
+
+    it('announces the page a swipe settles on, and nothing when it settles where it was', () => {
+      const announce = spyOnAnnounce();
+      render(<FeatureHighlightsScreen />);
+      announce.mockClear();
+
+      swipeTo(0);
+      expect(announce).not.toHaveBeenCalled();
+
+      swipeTo(2);
+      expect(announcements(announce)).toEqual(['Your data, your rules, page 3 of 3']);
+
+      swipeTo(2);
+      expect(announce).toHaveBeenCalledTimes(1);
+
+      swipeTo(0);
+      expect(announcements(announce)).toEqual([
+        'Your data, your rules, page 3 of 3',
+        'All your cards in one place, page 1 of 3'
+      ]);
+    });
+
+    it('announces the page in Italian', async () => {
+      await act(async () => {
+        await changeAppLanguage('it');
+      });
+      const announce = spyOnAnnounce();
+      render(<FeatureHighlightsScreen />);
+      announce.mockClear();
+
+      fireEvent.press(screen.getByTestId('highlight-next-button'));
+      expect(announcements(announce)).toEqual(['Scansiona o aggiungi manualmente, pagina 2 di 3']);
+    });
+
+    it('slides to the next page with Reduce Motion off', () => {
+      const scrollToIndex = jest
+        .spyOn(FlatList.prototype, 'scrollToIndex')
+        .mockImplementation(() => {});
+      render(<FeatureHighlightsScreen />);
+
+      fireEvent.press(screen.getByTestId('highlight-next-button'));
+      expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, animated: true });
+    });
+
+    it('changes page without sliding under Reduce Motion', () => {
+      jest.spyOn(reanimated, 'useReducedMotion').mockReturnValue(true);
+      const scrollToIndex = jest
+        .spyOn(FlatList.prototype, 'scrollToIndex')
+        .mockImplementation(() => {});
+      render(<FeatureHighlightsScreen />);
+
+      fireEvent.press(screen.getByTestId('highlight-next-button'));
+      expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, animated: false });
+      expect(screen.getByTestId('pagination-dots')).toHaveProp('accessibilityLabel', 'Page 2 of 3');
+    });
   });
 
   it('redirects to home when onboarding is already completed', () => {
