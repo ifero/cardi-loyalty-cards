@@ -41,7 +41,9 @@ export const HighlightSlide = ({
     >
       {illustration}
 
-      <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>
+        {title}
+      </Text>
 
       <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text>
     </ScrollView>

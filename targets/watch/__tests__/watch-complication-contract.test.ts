@@ -488,9 +488,45 @@ describe('watch complication contract', () => {
 
     expect(en).toContain('"watch.widget.complication.app_name" = "Cardì";');
     expect(it).toContain('"watch.widget.complication.app_name" = "Cardì";');
-    // Twelve keys shipped before this story and stay; it adds one.
-    expect(en.match(/^"watch\.widget\.complication\.[^"]+" = /gm)).toHaveLength(13);
-    expect(it.match(/^"watch\.widget\.complication\.[^"]+" = /gm)).toHaveLength(13);
+    // Twelve keys shipped before Story 23.4 and stay; it added one, and Story 16-65 the spoken name.
+    expect(en.match(/^"watch\.widget\.complication\.[^"]+" = /gm)).toHaveLength(14);
+    expect(it.match(/^"watch\.widget\.complication\.[^"]+" = /gm)).toHaveLength(14);
+  });
+
+  it('gives every family one spoken name: the card where the face names it, "Open Cardì" otherwise (Story 16-65)', () => {
+    const code = widgetCode();
+    const body = swiftDeclaration(code, 'var body: some View {', widgetLabel);
+    const spokenName = swiftDeclaration(code, 'private var spokenName: String {', widgetLabel);
+    const en = fs.readFileSync(watchWidgetEnLprojPath, 'utf8');
+    const it = fs.readFileSync(watchWidgetItLprojPath, 'utf8');
+
+    // Once, on the entry view's body, so every family is one element and none reads as an
+    // unlabelled image.
+    expect(body).toMatch(
+      /content\s+\.accessibilityElement\(children: \.ignore\)\s+\.accessibilityLabel\(Text\(verbatim: spokenName\)\)/
+    );
+    expect(code.split('.accessibilityLabel(').length - 1).toBe(1);
+    // Gated on `namesCard`, so circular says "Open Cardì" even when there is a card.
+    expect(spokenName).toMatch(
+      /if namesCard, let name = entry\.topCardName \{\s+return WatchWidgetL10n\.format\("watch\.widget\.complication\.accessibility\.card_format", name\)\s+\}\s+return WatchWidgetL10n\.string\("watch\.widget\.complication\.inline\.open"\)/
+    );
+    // In the widget's own bundle, which is the only one it can read.
+    expect(en).toContain(
+      '"watch.widget.complication.accessibility.card_format" = "Loyalty card: %@";'
+    );
+    expect(it).toContain(
+      '"watch.widget.complication.accessibility.card_format" = "Carta fedeltà: %@";'
+    );
+    expect(en).toContain('"watch.widget.complication.inline.open" = "Open Cardì";');
+    expect(it).toContain('"watch.widget.complication.inline.open" = "Apri Cardì";');
+  });
+
+  it('keeps no complication accessibility string in the watch app bundle, which the widget cannot read', () => {
+    for (const strings of [watchEnLprojPath, watchItLprojPath]) {
+      expect(fs.readFileSync(strings, 'utf8')).not.toContain(
+        'watch.complication.accessibility.card_format'
+      );
+    }
   });
 
   it('keeps the widget asset catalog well-formed (valid colorset Contents.json)', () => {

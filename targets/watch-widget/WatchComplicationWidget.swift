@@ -141,8 +141,20 @@ struct WatchComplicationEntryView: View {
 
   var body: some View {
     content
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(verbatim: spokenName))
       .containerBackground(ComplicationColor.ink, for: .widget)
       .widgetURL(namesCard ? entry.tapURL : WatchComplicationEntry.cardListURL)
+  }
+
+  /// Every family is one VoiceOver element, never an unlabelled image: "Loyalty card: <name>"
+  /// where the face names the card, "Open Cardì" with no card and always for circular, which
+  /// names none.
+  private var spokenName: String {
+    if namesCard, let name = entry.topCardName {
+      return WatchWidgetL10n.format("watch.widget.complication.accessibility.card_format", name)
+    }
+    return WatchWidgetL10n.string("watch.widget.complication.inline.open")
   }
 
   /// Corner, rectangular and inline show the card's name, so their tap opens it. Circular draws

@@ -17,7 +17,6 @@
 /* Spoken instead of image_format when the geometry forced a 90 degree rotation:
    a sighted user sees the symbol is sideways, a VoiceOver user has to be told. */
 "watch.barcode.accessibility.image_rotated_format" = "Barcode for %@, sideways — turn your wrist to scan";
-"watch.complication.accessibility.card_format" = "Loyalty card: %@";
 "watch.complication.display_name" = "Loyalty Card";
 "watch.complication.description" = "Shows your most-used loyalty card.";
 "watch.complication.no_cards" = "No cards";

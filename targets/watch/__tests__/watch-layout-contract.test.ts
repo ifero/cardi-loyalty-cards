@@ -1111,6 +1111,14 @@ describe('watch layout contract', () => {
     expect(cardListView).toContain('Image(systemName: "checkmark")');
     expect(cardListView).toContain('.accessibilityAddTraits(isSelected ? .isSelected : [])');
 
+    // A sort change animates the reorder, except under Reduce Motion (Story 16-65).
+    const cardListCode = withoutComments(cardListView);
+    expect(cardListCode).toContain(
+      '@Environment(\\.accessibilityReduceMotion) private var reduceMotion'
+    );
+    expect(cardListCode).toContain('.animation(reduceMotion ? nil : .default, value: sortMode)');
+    expect(cardListCode).not.toContain('.animation(.default, value: sortMode)');
+
     // Mode labels + control title are localised in BOTH bundles (cross-file coupling).
     for (const key of [
       'watch.sort.title',
