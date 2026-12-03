@@ -634,6 +634,35 @@ CI keychain setup:
 
 ## Troubleshooting
 
+### A dependency bump fails in CI with an error from a package that did not change
+
+- **Check whether the same workflow fails on `main`.** If it does, the failure is the
+  **pipeline**, not the change — a Dependabot bump is the victim, not the cause. This is the
+  single fastest discriminator, and it is what ruled out the bumps in
+  [Story 16.67](sprint-artifacts/stories/16-67-stop-caching-node-modules-stale-hoisting.md).
+- **The classic shape is a `TypeError: … is not a constructor` from a dependency.** It means
+  the package resolved a _different version_ of one of its own dependencies than the lockfile
+  says it should. `lru-cache` is the known instance: v5 exports the class as a callable
+  default (`module.exports = LRUCache`), v10 and v11 export it as a named export
+  (`exports.LRUCache`), which is not callable.
+- **Why a cached `node_modules` causes it.** Yarn 1 does not re-resolve onto an existing tree:
+  it trusts what is already there. A `node_modules` restored from cache by a _previous_
+  lockfile can therefore carry a hoisting decision the current lockfile no longer agrees with,
+  and the nested copy a package needs may be absent.
+- **Reproduce it locally** — this is the decisive check, because the lockfile is not enough:
+  ```bash
+  # the failing shape: an install over an existing tree
+  rm -rf node_modules/@babel/helper-compilation-targets/node_modules
+  yarn install --frozen-lockfile      # reports success in <1s; the copy stays missing
+  yarn build-storybook                # → TypeError: _lruCache is not a constructor
+  ```
+- **The fix** is to stop caching `node_modules`. `setup-node` with `cache: 'yarn'` already
+  caches the tarballs — the part that actually saves time — while the tree is rebuilt by
+  `yarn install --frozen-lockfile` and always matches the lockfile. Done in `chromatic.yml`,
+  `ci-quality-gates.yml` and `watchos-tests.yml`.
+- **Do not reach for a `resolutions` pin.** It hides one instance and leaves the next
+  export-shape change to fail the same way. The tree was the defect.
+
 ### Fastlane fails immediately (~1 second)
 
 - Check GitHub Actions secrets.
