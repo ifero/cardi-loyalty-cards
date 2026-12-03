@@ -646,6 +646,44 @@ CI keychain setup:
 - Verify `match` profile names match the bundle IDs.
 - Confirm the correct Xcode project and target names are passed to `update_code_signing_settings`.
 
+### An iOS job is cancelled after exactly 15 minutes
+
+- **The job never ran.** It waited in the queue and was never given a runner. The annotations say
+  so, and they survive the cancellation (the job's step list comes back empty and its log archive
+  returns `BlobNotFound` — read the reason from the check-run annotations instead):
+  - `[failure] The job was not acquired by Runner of type hosted even after multiple attempts`
+  - `[notice] Due to capacity constraints, jobs targeting macOS arm64 runners may experience
+longer queue times.`
+- The 15 minutes is **queue time**, not build time, and nothing in this repository sets a
+  15-minute bound on these jobs. A job that _ran_ and hit a timeout would have shown its steps.
+- The same day, the Android job of the same nightly ran for 35 minutes and the iOS AdHoc build
+  succeeded in 25 — so it is the macOS arm64 **runner pool**, not the pipeline and not the image.
+- **Re-run the job.** The re-run is safe because the three iOS upload pipelines share one
+  concurrency group and queue rather than collide
+  ([Story 16.62](sprint-artifacts/stories/16-62-serialise-ios-uploads-to-app-store-connect.md)).
+  Before that change, a re-run could read the same App Store Connect build number as an upload
+  still in flight and be refused by Apple — which is the _other_ failure below.
+- **It is not fastlane.** The exclusion is verified against the pinned `fastlane 2.235.0`, not
+  inferred from the duration: `gym` contains **no** timeout option and passes **no** `--timeout`
+  to `xcodebuild`, so the build runs unbounded; spaceship's App Store Connect client defaults to
+  **300 s** (`SPACESHIP_TIMEOUT`), and pilot's `wait_processing_timeout_duration` has **no**
+  default. There is **no 15-minute bound anywhere in the iOS path** — the only long one is
+  `app_store_connect_api_key`'s `duration` (1200 s), and that is a JWT lifetime, not a request
+  timeout.
+- **The signature to look for** — a cancelled job with `runner_name: ""`, **zero** steps, a
+  `BlobNotFound` log archive, and `created_at` identical to `started_at`. A step timeout would
+  show a failed step and logs; a job timeout would fire at `timeout-minutes` (the nightly iOS
+  job's is **90 minutes**, and it died at 15); a manual cancel would name an actor in
+  `cancelled_by` (it is `null`); a concurrency cancel would need a competing run in the group.
+- **This is a known platform behaviour** — <https://github.com/actions/runner/issues/4833>
+  reports the identical fingerprint for hosted macOS jobs, with GitHub Support confirming _"a
+  recent incident temporarily affected macOS hosted-runner capacity"_. See also
+  <https://github.com/github/docs/issues/46930> and
+  <https://github.com/jm2/kisakcod/issues/838>. Note that GitHub's status page did **not**
+  announce this one — `githubstatus.com` is not a reliable detector for it.
+- Full diagnosis, with the measured evidence:
+  [Story 16.63](sprint-artifacts/stories/16-63-macos-runner-capacity-cancellation-diagnosis.md).
+
 ### Build number conflict
 
 - Every iOS upload lane — `beta`, `nightly` and `upload_release`, all through `ship_ios!` — numbers its build one past the latest TestFlight upload of **any** version (`next_ios_build_number`). `upload_release` used to take `GITHUB_RUN_NUMBER` instead — five runs old when TestFlight had reached build 40 (2026-09-29) — so the first production upload would have been refused (Story 21.7).
