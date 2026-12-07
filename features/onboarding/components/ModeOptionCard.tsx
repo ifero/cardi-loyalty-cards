@@ -46,6 +46,20 @@ export const getRecommendedPaddingTop = (pillHeight: number): number =>
   Math.max(CARD_PADDING, pillHeight - PILL_OVERHANG + PILL_CLEARANCE);
 
 /**
+ * The card's spoken name: its parts read as sentences, one full stop between each. A part that
+ * already ends a sentence — its mark, then any closing quotes or brackets — keeps its own, so a subtitle ending in a full stop is never read
+ * with a second one.
+ */
+export const joinSpokenSentences = (parts: string[]): string =>
+  parts
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part, index, kept) =>
+      index === kept.length - 1 || /[.!?…]["'”’»)\]]*$/.test(part) ? part : `${part}.`
+    )
+    .join(' ');
+
+/**
  * A storage option on mode selection — frame B, as `cardi-design-system.md` § _Onboarding_ rules
  * it (Story 22.10).
  *
@@ -75,7 +89,11 @@ export const ModeOptionCard = ({
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle}${recommended ? t('onboarding.modeOption.recommendedAccessibilitySuffix') : ''}`}
+      accessibilityLabel={joinSpokenSentences([
+        title,
+        subtitle,
+        recommended ? t('onboarding.modeOption.recommendedAccessibilitySuffix') : ''
+      ])}
       accessibilityHint={t('onboarding.modeOption.accessibilityHint')}
       style={[
         styles.card,

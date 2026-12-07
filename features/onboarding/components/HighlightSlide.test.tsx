@@ -27,6 +27,19 @@ describe('HighlightSlide', () => {
     expect(screen.getByText('Illustration')).toBeTruthy();
   });
 
+  it('announces its title as a heading, and only its title (Story 16-65)', () => {
+    render(
+      <HighlightSlide
+        title="All your cards in one place"
+        description="Store every loyalty card digitally."
+        illustration={<Text>Illustration</Text>}
+      />
+    );
+
+    expect(screen.getByRole('header', { name: 'All your cards in one place' })).toBeTruthy();
+    expect(screen.getAllByRole('header')).toHaveLength(1);
+  });
+
   it('scrolls its page without bouncing, so nothing clips under large text', () => {
     render(
       <HighlightSlide

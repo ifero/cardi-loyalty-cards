@@ -585,6 +585,8 @@ struct CardListView: View {
   // container holds focus (watch grammar §8: "explicitly, not inherited"); the contract suite pins
   // it. Focus only: no handler reads the crown, so it can never do anything but scroll.
   @FocusState private var listHasCrown: Bool
+  /// Under Reduce Motion a sort change reorders the list at once, without the animated shuffle.
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(store: CardStore = CardStore()) {
     _store = StateObject(wrappedValue: store)
@@ -641,7 +643,7 @@ struct CardListView: View {
             }
             .padding(.horizontal, 2)
             .padding(.vertical, 2)
-            .animation(.default, value: sortMode)
+            .animation(reduceMotion ? nil : .default, value: sortMode)
           }
           .focused($listHasCrown)
           .defaultFocus($listHasCrown, true)

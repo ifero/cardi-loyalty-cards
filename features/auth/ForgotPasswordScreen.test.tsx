@@ -174,9 +174,10 @@ describe('ForgotPasswordScreen', () => {
       ]);
       expect(screen.getByText('Send Reset Code')).toBeTruthy();
       expect(screen.getByText('Back to Sign In')).toBeTruthy();
-      // Its name stays the longer one it had.
+      // Its spoken name is its visible words, so Voice Control's "Tap Send Reset Code" finds it
+      // (WCAG 2.5.3, Story 16-65).
       expect(screen.getByTestId('send-reset-button').props.accessibilityLabel).toBe(
-        'Send password reset code'
+        'Send Reset Code'
       );
       expect(screen.getByTestId('email-input').props).toMatchObject({
         keyboardType: 'email-address',
@@ -327,6 +328,17 @@ describe('ForgotPasswordScreen', () => {
     pressSend();
     expect(mockSendPasswordResetOtp).toHaveBeenCalledTimes(1);
     await act(async () => answer({ success: true, data: undefined }));
+  });
+
+  it('speaks its visible words in Italian too (Story 16-65)', async () => {
+    await act(async () => {
+      await changeAppLanguage('it');
+    });
+    render(<ForgotPasswordScreen />);
+    expect(screen.getByText('Invia codice di reset')).toBeTruthy();
+    expect(screen.getByTestId('send-reset-button').props.accessibilityLabel).toBe(
+      'Invia codice di reset'
+    );
   });
 
   it('is named in the language the app speaks while it sends', async () => {

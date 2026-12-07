@@ -82,7 +82,7 @@ export const it = {
     },
     modeOption: {
       recommended: 'Consigliato',
-      recommendedAccessibilitySuffix: '. Opzione consigliata.',
+      recommendedAccessibilitySuffix: 'Opzione consigliata.',
       accessibilityHint: 'Tocca due volte per selezionare questa opzione di archiviazione'
     },
     infoTooltip: {
@@ -99,7 +99,7 @@ export const it = {
       screenAnnouncement: "Punti salienti dell'app",
       skipAccessibilityLabel: "Salta i punti salienti dell'app",
       skip: 'Salta',
-      swipeAccessibilityHint: "Scorri a sinistra o a destra per vedere i punti salienti dell'app",
+      pageAnnouncement: '{{title}}, pagina {{current}} di {{total}}',
       paginationAccessibilityLabel: 'Pagina {{current}} di {{total}}',
       next: 'Avanti',
       letsGo: 'Andiamo!',
@@ -377,7 +377,6 @@ export const it = {
       forgotPasswordEmailHint: 'Inserisci il tuo indirizzo email per ricevere un codice di reset',
       confirmNewPasswordHint: 'Inserisci di nuovo la nuova password per confermare',
       forgotPassword: 'Password dimenticata',
-      sendResetCode: 'Invia codice di reimpostazione',
       backToSignIn: "Torna all'accesso",
       verificationCodeLabel: 'Codice di verifica a 8 cifre',
       verificationCodeHint: 'Inserisci il codice a 8 cifre ricevuto via email',
