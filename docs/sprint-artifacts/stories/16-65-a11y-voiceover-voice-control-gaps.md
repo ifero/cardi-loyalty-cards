@@ -3,7 +3,7 @@ baseline_commit: '9c22fcf064aaa23a4bbf73ea520f8b596d5dac6d'
 title: 'Close the VoiceOver, Voice Control and Reduce Motion gaps that block the Accessibility Nutrition Labels'
 type: 'bugfix'
 created: '2026-12-02'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
