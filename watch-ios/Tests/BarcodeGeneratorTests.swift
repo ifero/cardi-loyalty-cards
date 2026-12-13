@@ -477,4 +477,133 @@ final class BarcodeGeneratorTests: XCTestCase {
         "CODE128 must refuse \(value)")
     }
   }
+
+  // MARK: Story 16.58 — concurrent requests for one barcode share one render
+  //
+  // The image cache memoises results; before this story nothing memoised work in
+  // progress, so two requests arriving before the first cached its image each paid
+  // for the module maths and the rasterisation, and one result was thrown away.
+  // `renderStartCountForTesting` is the observable that separates "one render,
+  // shared" from "two renders, one discarded" — `isImageCached` alone cannot.
+
+  func test_generateImage_concurrentIdenticalRequests_renderOnceAndShareResult() async throws {
+    // A size no other test uses, so the cache starts cold for this key.
+    let size = CGSize(width: 333, height: 171)
+    let value = "5901234123457"
+    let format = "EAN13"
+
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: value, formatString: format, pixelSize: size),
+      0, "the render counter starts empty for a fresh key")
+
+    async let first = BarcodeGenerator.generateImage(
+      value: value, formatString: format, pixelSize: size)
+    async let second = BarcodeGenerator.generateImage(
+      value: value, formatString: format, pixelSize: size)
+    let (image1, image2) = await (first, second)
+
+    XCTAssertNotNil(image1)
+    XCTAssertNotNil(image2, "the joined caller receives the render's image")
+
+    // Exactly one render started for two overlapping requests — the dedupe itself,
+    // not just its (identical) visible outcome.
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: value, formatString: format, pixelSize: size),
+      1, "two concurrent identical requests must render once")
+
+    // And the shared render left nothing behind: the entry is removed on success,
+    // so the registry is empty once both callers have resumed.
+    XCTAssertFalse(
+      BarcodeGenerator.hasInFlightRender(
+        value: value, formatString: format, pixelSize: size),
+      "a finished render must not stay registered")
+    XCTAssertTrue(
+      BarcodeGenerator.isImageCached(value: value, formatString: format, pixelSize: size))
+  }
+
+  func test_generateImage_concurrentDifferentBarcodes_eachRender() async throws {
+    // Different keys must not join each other's render: each starts its own, and
+    // neither waits for the other.
+    let size = CGSize(width: 337, height: 173)
+
+    async let first = BarcodeGenerator.generateImage(
+      value: "5901234123457", formatString: "EAN13", pixelSize: size)
+    async let second = BarcodeGenerator.generateImage(
+      value: "95200002", formatString: "EAN8", pixelSize: size)
+    let (image1, image2) = await (first, second)
+
+    XCTAssertNotNil(image1)
+    XCTAssertNotNil(image2)
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: "5901234123457", formatString: "EAN13", pixelSize: size),
+      1)
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: "95200002", formatString: "EAN8", pixelSize: size),
+      1)
+  }
+
+  func test_generateImage_failedRender_leavesNoStuckInFlightEntry() async throws {
+    // A value the encoder refuses: both callers get nil — the joined caller
+    // inherits the failure, it does not retry or substitute a symbology — and
+    // the registry must be empty afterwards, so the next request renders fresh.
+    // The requests are sequential rather than concurrent on purpose: the encoder
+    // refuses synchronously, before any render starts, so there is no in-flight
+    // window to join; what is pinned here is the exit path that removes the entry.
+    let size = CGSize(width: 341, height: 167)
+    let value = "95200003"  // EAN-8 with a mistyped check digit
+    let format = "EAN8"
+
+    let first = await BarcodeGenerator.generateImage(
+      value: value, formatString: format, pixelSize: size)
+    let second = await BarcodeGenerator.generateImage(
+      value: value, formatString: format, pixelSize: size)
+
+    XCTAssertNil(first)
+    XCTAssertNil(second, "a second caller gets the same nil, not a retry")
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: value, formatString: format, pixelSize: size),
+      2, "each failed request rendered once and cleaned up after itself")
+    XCTAssertFalse(
+      BarcodeGenerator.hasInFlightRender(
+        value: value, formatString: format, pixelSize: size),
+      "a failed render must not leave a stale registry entry")
+    XCTAssertFalse(
+      BarcodeGenerator.isImageCached(value: value, formatString: format, pixelSize: size),
+      "a failed render caches nothing")
+  }
+
+  func test_generateImage_cancelledCaller_doesNotPolluteTheRegistry() async throws {
+    // The caller that started the render is cancelled (the crown moves, the view
+    // goes away). It must not leave a half-finished entry behind, and a later
+    // request for the same barcode renders normally.
+    let size = CGSize(width: 347, height: 179)
+    let value = "5901234123457"
+    let format = "EAN13"
+
+    let caller = Task {
+      await BarcodeGenerator.generateImage(
+        value: value, formatString: format, pixelSize: size)
+    }
+    // Let the caller register its render, then cancel it. The render itself is
+    // detached, so what is being cancelled is this caller, not the shared work.
+    try await Task.sleep(nanoseconds: 50_000_000)
+    caller.cancel()
+    _ = await caller.value
+
+    XCTAssertFalse(
+      BarcodeGenerator.hasInFlightRender(
+        value: value, formatString: format, pixelSize: size),
+      "a cancelled caller must not leave an entry in the registry")
+
+    // The next request renders normally — a fresh render, not a join onto the
+    // cancelled caller's leftover.
+    let image = await BarcodeGenerator.generateImage(
+      value: value, formatString: format, pixelSize: size)
+    XCTAssertNotNil(image, "the request after a cancellation renders normally")
+  }
 }
