@@ -82,8 +82,13 @@ type Border = { borderWidth: number; borderColor: string };
  */
 export const getHighlightBorder = (opacity: number, resting: Border): Border => {
   'worklet';
-  return opacity > 0
-    ? { borderWidth: HIGHLIGHT_WIDTH, borderColor: `rgba(${HIGHLIGHT_RGB}, ${opacity})` }
+  // Rounded to 3 places, so the alpha is either 0 or at least 0.001. A raw alpha from the last
+  // millisecond of the fade is below 1e-6, which JavaScript prints in exponent notation
+  // (`6.06e-9`); Reanimated's colour parser rejects that and throws on the UI thread (Story 16.67).
+  // An alpha that rounds to 0 is too faint to see, so it counts as faded.
+  const alpha = Math.round(opacity * 1000) / 1000;
+  return alpha > 0
+    ? { borderWidth: HIGHLIGHT_WIDTH, borderColor: `rgba(${HIGHLIGHT_RGB}, ${alpha})` }
     : resting;
 };
 
