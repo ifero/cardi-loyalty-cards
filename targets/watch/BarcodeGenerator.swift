@@ -60,6 +60,59 @@ struct BarcodeGenerator {
     return c
   }()
 
+  /// Renders currently in flight, keyed by the same `cacheKey` as the image cache
+  /// (Story 16.58). A request that arrives while its render is running joins that
+  /// render instead of starting a second one. An entry lives only for the render's
+  /// duration: the task that owns it removes it in a `defer`, so success, failure
+  /// and cancellation all empty the registry. Guarded by `inFlightRendersLock`.
+  private static let inFlightRendersLock = NSLock()
+  private static var inFlightRenders: [String: Task<Image?, Never>] = [:]
+
+  /// `inFlightRenders` under `inFlightRendersLock`: returns the render registered
+  /// for `key`, or registers and returns the one `makeTask` creates. The closure
+  /// runs inside the lock, so check-and-register is atomic — two callers racing on
+  /// a cold cache cannot both start a render for the same key.
+  private static func withInFlightRender(
+    forKey key: String, makeTask: () -> Task<Image?, Never>
+  ) -> Task<Image?, Never> {
+    inFlightRendersLock.lock()
+    defer { inFlightRendersLock.unlock() }
+
+    if let existing = inFlightRenders[key] {
+      return existing
+    }
+
+    #if DEBUG
+      recordRenderStart(forKey: key as NSString)
+    #endif
+
+    let task = makeTask()
+    inFlightRenders[key] = task
+    return task
+  }
+
+  private static func removeInFlightRender(forKey key: String) {
+    inFlightRendersLock.lock()
+    defer { inFlightRendersLock.unlock() }
+
+    inFlightRenders.removeValue(forKey: key)
+  }
+
+  #if DEBUG
+    /// Renders started per cache key, counted only so the concurrency tests can
+    /// tell one shared render from two. Incremented under the same lock that
+    /// registers the render, and compiled out of release builds.
+    private static let renderStartCountsLock = NSLock()
+    private static var renderStartCounts: [NSString: Int] = [:]
+
+    private static func recordRenderStart(forKey key: NSString) {
+      renderStartCountsLock.lock()
+      defer { renderStartCountsLock.unlock() }
+
+      renderStartCounts[key, default: 0] += 1
+    }
+  #endif
+
   /// Generates a barcode image for `value` using a watchOS-friendly renderer.
   /// Supports every case of `WatchBarcodeFormat`, each in its own symbology.
   ///
@@ -77,6 +130,11 @@ struct BarcodeGenerator {
   /// Returns `nil` when `value` cannot be encoded in the requested format, or when
   /// the symbol does not fit at even one pixel per module, so the caller can fall
   /// back to the human-readable placeholder. Rendering is cached.
+  ///
+  /// Concurrent requests for the same barcode share one render (Story 16.58): the
+  /// first caller starts it, later callers join it and receive its outcome —
+  /// including `nil` — instead of rendering a second time. The in-flight entry is
+  /// removed when the render finishes, on success, failure and cancellation alike.
   static func generateImage(
     value: String,
     formatString: String?,
@@ -90,6 +148,43 @@ struct BarcodeGenerator {
     if let cached = uiImageCache.object(forKey: key) {
       return Image(uiImage: cached)
     }
+
+    // Join the render already running for this key, if there is one, and otherwise
+    // start it and register it so later callers join instead of rendering again.
+    // The check-and-register is one locked step, so two callers racing on a cold
+    // cache cannot both start a render. The task is detached: it must not inherit
+    // the first caller's cancellation, because a joined caller still needs the
+    // outcome when the caller that started the render goes away.
+    let renderKey = key as String
+    let inFlight = withInFlightRender(forKey: renderKey) {
+      let task = Task.detached(priority: .userInitiated) {
+        // Removed on every exit path: success, a render that produced no image,
+        // and cancellation. `defer` is what makes "no half-finished entry behind"
+        // a structural property rather than something each return must remember.
+        defer { removeInFlightRender(forKey: renderKey) }
+        return await renderImage(
+          value: value, format: fmt, key: key, pixelSize: pixelSize,
+          orientation: orientation)
+      }
+      return task
+    }
+
+    return await inFlight.value
+  }
+
+  /// The single render behind `generateImage`'s cache miss, shared by every caller
+  /// that joins it. Runs inside the task registered in `inFlightRenders`, so the
+  /// registry entry is already removed by the time any caller resumes.
+  private static func renderImage(
+    value: String,
+    format fmt: WatchBarcodeFormat,
+    key: NSString,
+    pixelSize: CGSize,
+    orientation: WatchBarcodeOrientation
+  ) async -> Image? {
+    // A caller cancelled before the render even starts must not leave work behind;
+    // the registry cleanup is the task's `defer`, so returning here is enough.
+    if Task.isCancelled { return nil }
 
     // QR is drawn by Core Image; every other format goes through the module renderer.
     if fmt == .QR {
@@ -825,6 +920,44 @@ struct BarcodeGenerator {
       let key = cacheKey(
         value: value, format: fmt, pixelSize: pixelSize, orientation: orientation)
       return uiImageCache.object(forKey: key) != nil
+    }
+
+    /// Test helper: whether a render for this barcode is currently in flight. Lets
+    /// the concurrency tests assert the registry is empty after a failure or a
+    /// cancellation instead of inferring it from a later render.
+    static func hasInFlightRender(
+      value: String,
+      formatString: String?,
+      pixelSize: CGSize,
+      orientation: WatchBarcodeOrientation = .horizontal
+    ) -> Bool {
+      guard let fmt = format(from: formatString) else { return false }
+      let key = cacheKey(
+        value: value, format: fmt, pixelSize: pixelSize, orientation: orientation) as String
+
+      inFlightRendersLock.lock()
+      defer { inFlightRendersLock.unlock() }
+
+      return inFlightRenders[key] != nil
+    }
+
+    /// Test helper: how many renders have started for this barcode. Two concurrent
+    /// identical requests must start exactly one; the count is the observable that
+    /// separates "one render, shared" from "two renders, one discarded".
+    static func renderStartCountForTesting(
+      value: String,
+      formatString: String?,
+      pixelSize: CGSize,
+      orientation: WatchBarcodeOrientation = .horizontal
+    ) -> Int {
+      guard let fmt = format(from: formatString) else { return 0 }
+      let key = cacheKey(
+        value: value, format: fmt, pixelSize: pixelSize, orientation: orientation)
+
+      renderStartCountsLock.lock()
+      defer { renderStartCountsLock.unlock() }
+
+      return renderStartCounts[key] ?? 0
     }
   #endif
 }
