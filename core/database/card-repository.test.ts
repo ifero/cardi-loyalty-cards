@@ -1,5 +1,7 @@
 import { SQLiteDatabase } from 'expo-sqlite';
 
+import { logger } from '@/core/utils/logger';
+
 import {
   applyWatchUsageEvents,
   getAllCards,
@@ -16,6 +18,7 @@ import {
 } from './card-repository';
 import { LoyaltyCard } from '../schemas';
 import { pushCardsToWearable } from '../wearable-sync';
+import { subscribeToCardChanges } from './card-changes';
 import * as databaseModule from './database';
 
 jest.mock('../wearable-sync', () => ({
@@ -226,6 +229,87 @@ describe('card-repository', () => {
     expect(spy).toHaveBeenCalled();
     expect(db.withTransactionAsync).toHaveBeenCalled();
     expect(db.runAsync).toHaveBeenCalledTimes(1);
+  });
+
+  // Story 16.67: a sync writes downloaded cards after the wallet has read the database, so the
+  // write is announced and every `useCards` reads again.
+  describe('batchUpsertCards announces the cards it wrote (Story 16.67)', () => {
+    const listener = jest.fn();
+    let unsubscribe: () => void;
+
+    beforeEach(() => {
+      listener.mockReset();
+      unsubscribe = subscribeToCardChanges(listener);
+    });
+    afterEach(() => unsubscribe());
+
+    test('announces once, after the transaction has committed', async () => {
+      const db = makeDb();
+      let committed = false;
+      (db.withTransactionAsync as jest.Mock).mockImplementation(async (fn: () => Promise<void>) => {
+        await fn();
+        expect(listener).not.toHaveBeenCalled();
+        committed = true;
+      });
+      const committedWhenAnnounced: boolean[] = [];
+      listener.mockImplementation(() => {
+        committedWhenAnnounced.push(committed);
+      });
+
+      await batchUpsertCards([sampleCard, { ...sampleCard, id: '2' }], db);
+
+      expect(committedWhenAnnounced).toEqual([true]);
+    });
+
+    test('announces without waiting for the wearable push', async () => {
+      let finishPush!: () => void;
+      const pendingPush = new Promise<void>((resolve) => {
+        finishPush = resolve;
+      });
+      (pushCardsToWearable as jest.Mock).mockReturnValueOnce(pendingPush);
+      let settled = false;
+
+      const write = batchUpsertCards([sampleCard], makeDb()).then(() => {
+        settled = true;
+      });
+      for (let turn = 0; turn < 20; turn++) {
+        await Promise.resolve();
+      }
+
+      expect(pushCardsToWearable).toHaveBeenCalledTimes(1);
+      expect(settled).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      finishPush();
+      await write;
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not announce when there is nothing to write', async () => {
+      await batchUpsertCards([], makeDb());
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    test('does not announce when the transaction throws, and the error propagates', async () => {
+      const db = makeDb();
+      (db.withTransactionAsync as jest.Mock).mockRejectedValue(new Error('disk full'));
+
+      await expect(batchUpsertCards([sampleCard], db)).rejects.toThrow('disk full');
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    test('a listener that throws does not fail the write', async () => {
+      const logError = jest.spyOn(logger, 'error').mockImplementation(() => {});
+      listener.mockImplementation(() => {
+        throw new Error('listener failed');
+      });
+
+      await expect(batchUpsertCards([sampleCard], makeDb())).resolves.toBeUndefined();
+
+      expect(logError).toHaveBeenCalled();
+    });
   });
 
   describe('incrementUsageCount (Story 9.1)', () => {

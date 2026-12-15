@@ -11,6 +11,7 @@ import { SQLiteDatabase } from 'expo-sqlite';
 import { LoyaltyCard, BarcodeFormat, CardColor } from '../schemas';
 import { type WatchUsageEvent } from '../watch-connectivity';
 import { pushCardsToWearable } from '../wearable-sync';
+import { notifyCardsChanged } from './card-changes';
 import { getDatabase } from './database';
 
 /**
@@ -246,6 +247,10 @@ export async function batchUpsertCards(
       );
     }
   });
+  // The cards are committed: tell the wallet to read again (Story 16.67). A bulk upsert — a sync's
+  // download or a file import — can land after Home has already read the database, and nothing
+  // else would make the list look a second time.
+  notifyCardsChanged();
   await pushSnapshotToWearable(db);
 }
 
