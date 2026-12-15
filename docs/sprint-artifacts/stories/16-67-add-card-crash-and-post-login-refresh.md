@@ -3,7 +3,7 @@ baseline_commit: 'aeae3dd4e45136cbecd8bf4ce597ab34597befb7'
 title: "Adding a card crashes the app, and signing in does not show the account's cards"
 type: 'bugfix'
 created: '2026-12-15'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
