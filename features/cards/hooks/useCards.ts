@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-import { getAllCards } from '@/core/database';
+import { getAllCards, subscribeToCardChanges } from '@/core/database';
 import { LoyaltyCard } from '@/core/schemas';
 
 interface UseCardsResult {
@@ -32,13 +32,19 @@ interface UseCardsResult {
  * const { cards, isLoading, error, refetch } = useCards();
  * ```
  */
-export function useCards(): UseCardsResult {
+export const useCards = (): UseCardsResult => {
   const [cards, setCards] = useState<LoyaltyCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
+  // Reads are numbered as they start, and only the one that started last may set state: a focus
+  // refetch and a sync's re-read can overlap, and an older read resolving late must not put its
+  // stale cards back on screen. Unmounting takes a number too, which retires any read in flight.
+  const latestReadRef = useRef(0);
 
   const fetchCards = useCallback(async () => {
+    const readId = ++latestReadRef.current;
+    const isLatestRead = () => readId === latestReadRef.current;
     try {
       // Only drive the full-screen loading state on the FIRST load. Subsequent
       // refetches (e.g. CardList's useFocusEffect on back-navigation) update the
@@ -50,17 +56,33 @@ export function useCards(): UseCardsResult {
       setError(null);
       // getAllCards returns cards ordered by createdAt DESC (newest first) per AC3
       const fetchedCards = await getAllCards();
-      setCards(fetchedCards);
+      if (isLatestRead()) {
+        setCards(fetchedCards);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load cards');
+      if (isLatestRead()) {
+        setError(err instanceof Error ? err.message : 'Failed to load cards');
+      }
     } finally {
-      hasLoadedRef.current = true;
-      setIsLoading(false);
+      // A superseded read leaves the loading state to the read that replaced it.
+      if (isLatestRead()) {
+        hasLoadedRef.current = true;
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchCards();
+    // A sync writes the account's cards after this first read — about a second after sign-in lands
+    // on Home — so read again whenever the repository announces it. (Story 16.67)
+    const unsubscribe = subscribeToCardChanges(() => {
+      fetchCards();
+    });
+    return () => {
+      unsubscribe();
+      latestReadRef.current += 1;
+    };
   }, [fetchCards]);
 
   return {
@@ -69,4 +91,4 @@ export function useCards(): UseCardsResult {
     error,
     refetch: fetchCards
   };
-}
+};

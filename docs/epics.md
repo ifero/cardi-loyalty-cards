@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 235 # counted from `### Story` headings on 2026-12-03 (14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65)
+totalStories: 236 # counted from `### Story` headings on 2026-12-15 (1 added by Story 16.67; before that, 14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3666,6 +3666,20 @@ Found by an audit on 2026-12-02 against Apple's label criteria (a feature may be
 - **AC2 — every common task is checked at AX3** on iPhone.
 
 **Notes:** split from Story 16.65 so that story's small fixes are not held back by the layout work.
+
+### Story 16.67: Adding a card crashes the app, and signing in does not show the account's cards
+
+**As a** Cardì user, **I want** adding a card never to crash the app and my cards to appear as soon as I sign in, **So that** the wallet can be trusted in the two moments it matters most.
+
+Found by ifero on 2026-12-15 while recording the App Store review video.
+
+**Acceptance Criteria:**
+
+- **AC1 — adding a card never crashes the app,** whatever the number of cards already in the wallet (Sentry issue 167645915: the just-added ring's fading colour was written in a form Reanimated rejects; first reported as a crash once the wallet holds more than four or five cards, which turned out to be frame timing, not wallet size).
+- **AC2 — the just-added card's ring still plays** and ends on the tile's resting outline, at every wallet size.
+- **AC3 — after signing in, the wallet shows the account's cards as soon as the sync has downloaded them,** with no restart and no pull to refresh, updating the list in place.
+
+**Notes:** spec at `docs/sprint-artifacts/stories/16-67-add-card-crash-and-post-login-refresh.md`.
 
 ## Epic 17: Apple Wallet Pass Support
 

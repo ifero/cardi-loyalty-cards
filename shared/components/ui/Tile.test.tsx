@@ -387,4 +387,54 @@ describe('getHighlightBorder', () => {
   it('hands back the resting outline once the ring has faded', () => {
     expect(getHighlightBorder(0, resting)).toEqual(resting);
   });
+
+  // Story 16.67 (Sentry REACT-NATIVE-F): a frame in the last millisecond of the fade has an alpha
+  // below 1e-6, which prints as `6.06e-9`. Reanimated's colour parser throws on that, on the UI
+  // thread, and the app dies.
+  it('treats the alpha that crashed the app as faded, building no colour string', () => {
+    expect(getHighlightBorder(6.062224722214182e-9, resting)).toBe(resting);
+  });
+
+  it.each([0.0004999, 0.0004, 1e-7, 1e-21, Number.MIN_VALUE])(
+    'treats an alpha too small to see (%s) as faded',
+    (alpha) => {
+      expect(getHighlightBorder(alpha, resting)).toBe(resting);
+    }
+  );
+
+  it.each([
+    [1, '1'],
+    [0.123456789, '0.123'],
+    [0.0006, '0.001'],
+    [0.0005, '0.001'],
+    [0.9996, '1']
+  ])('writes alpha %s as the plain decimal %s', (alpha, printed) => {
+    expect(getHighlightBorder(alpha, resting)).toEqual({
+      borderWidth: 3,
+      borderColor: `rgba(252, 204, 12, ${printed})`
+    });
+  });
+
+  it('never writes an alpha in exponent notation, anywhere in the fade', () => {
+    const PLAIN_COLOUR = /^rgba\(252, 204, 12, (1|0\.\d{1,3})\)$/;
+    const alphas = [0.00049, 0.0004999999, 0.0005, 0.00050001, 0.00051, 0.001, 0.0015, 1];
+    // Every power of ten down to where a double runs out, and a fine sweep of the whole fade.
+    for (let exponent = 1; exponent <= 320; exponent++) {
+      alphas.push(Number(`1e-${exponent}`), Number(`6.062224722214182e-${exponent}`));
+    }
+    for (let step = 1; step <= 1000; step++) {
+      alphas.push(step / 1000);
+    }
+
+    for (const alpha of alphas) {
+      const border = getHighlightBorder(alpha, resting);
+      // A visible alpha must draw the ring: always handing back `resting` is not a fix.
+      if (alpha >= 0.0005 && (border === resting || border.borderWidth !== 3)) {
+        throw new Error(`alpha ${alpha} did not draw the 3pt ring`);
+      }
+      if (border !== resting && !PLAIN_COLOUR.test(border.borderColor)) {
+        throw new Error(`alpha ${alpha} produced ${border.borderColor}`);
+      }
+    }
+  });
 });

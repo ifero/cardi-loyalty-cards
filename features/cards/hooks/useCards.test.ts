@@ -12,8 +12,27 @@ import { useCards } from './useCards';
 
 // Mock card repository
 jest.mock('@/core/database', () => ({
-  getAllCards: jest.fn()
+  getAllCards: jest.fn(),
+  subscribeToCardChanges: jest.fn()
 }));
+
+// Stands in for the repository's announcement that a sync has written cards.
+const cardChangeListeners = new Set<() => void>();
+const announceCardsChanged = () => {
+  for (const listener of [...cardChangeListeners]) {
+    listener();
+  }
+};
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
 
 describe('useCards', () => {
   const mockCards: LoyaltyCard[] = [
@@ -47,6 +66,15 @@ describe('useCards', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    cardChangeListeners.clear();
+    (cardRepository.subscribeToCardChanges as jest.Mock).mockImplementation(
+      (listener: () => void) => {
+        cardChangeListeners.add(listener);
+        return () => {
+          cardChangeListeners.delete(listener);
+        };
+      }
+    );
   });
 
   describe('Initial State', () => {
@@ -211,6 +239,201 @@ describe('useCards', () => {
 
       expect(result.current.error).toBeNull();
       expect(result.current.cards).toEqual(mockCards);
+    });
+  });
+
+  // Story 16.67: sign-in lands on Home, which reads the database at once; the sync writes the
+  // account's cards about a second later, and the repository announces it.
+  describe('Cards written by a sync (Story 16.67)', () => {
+    it('reads again when cards are announced and shows them, isLoading staying false', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue([]);
+      const loadingStates: boolean[] = [];
+      const { result } = renderHook(() => {
+        const value = useCards();
+        loadingStates.push(value.isLoading);
+        return value;
+      });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.cards).toEqual([]);
+      const rendersBeforeSync = loadingStates.length;
+
+      const syncRead = deferred<LoyaltyCard[]>();
+      (cardRepository.getAllCards as jest.Mock).mockReturnValue(syncRead.promise);
+      act(() => {
+        announceCardsChanged();
+      });
+
+      expect(cardRepository.getAllCards).toHaveBeenCalledTimes(2);
+      expect(result.current.isLoading).toBe(false);
+
+      await act(async () => {
+        syncRead.resolve(mockCards);
+        await syncRead.promise;
+      });
+
+      expect(result.current.cards).toEqual(mockCards);
+      expect(result.current.error).toBeNull();
+      expect(loadingStates.slice(rendersBeforeSync)).not.toContain(true);
+    });
+
+    it('refreshes every mounted useCards, as Home mounts two', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue([]);
+      const screen = renderHook(() => useCards());
+      const list = renderHook(() => useCards());
+      await waitFor(() => {
+        expect(screen.result.current.isLoading).toBe(false);
+        expect(list.result.current.isLoading).toBe(false);
+      });
+
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue(mockCards);
+      await act(async () => {
+        announceCardsChanged();
+      });
+
+      expect(screen.result.current.cards).toEqual(mockCards);
+      expect(list.result.current.cards).toEqual(mockCards);
+    });
+
+    it('sets error when the re-read fails, keeping the cards it had', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue(mockCards);
+      const { result } = renderHook(() => useCards());
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+
+      (cardRepository.getAllCards as jest.Mock).mockRejectedValue(new Error('Database error'));
+      await act(async () => {
+        announceCardsChanged();
+      });
+
+      expect(result.current.error).toBe('Database error');
+      expect(result.current.cards).toEqual(mockCards);
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it('keeps the newer read on screen when an older read resolves after it', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue([]);
+      const { result } = renderHook(() => useCards());
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+
+      const olderRead = deferred<LoyaltyCard[]>();
+      const newerRead = deferred<LoyaltyCard[]>();
+      (cardRepository.getAllCards as jest.Mock)
+        .mockReturnValueOnce(olderRead.promise)
+        .mockReturnValueOnce(newerRead.promise);
+
+      // A focus refetch that read before the sync committed, then the sync's own re-read.
+      act(() => {
+        result.current.refetch();
+      });
+      act(() => {
+        announceCardsChanged();
+      });
+
+      await act(async () => {
+        newerRead.resolve(mockCards);
+        await newerRead.promise;
+      });
+      expect(result.current.cards).toEqual(mockCards);
+
+      await act(async () => {
+        olderRead.resolve([]);
+        await olderRead.promise;
+      });
+
+      expect(result.current.cards).toEqual(mockCards);
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it('does not let an older read that fails late put an error over a newer read', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue([]);
+      const { result } = renderHook(() => useCards());
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+
+      const olderRead = deferred<LoyaltyCard[]>();
+      (cardRepository.getAllCards as jest.Mock)
+        .mockReturnValueOnce(olderRead.promise)
+        .mockResolvedValueOnce(mockCards);
+
+      act(() => {
+        result.current.refetch();
+      });
+      await act(async () => {
+        announceCardsChanged();
+      });
+      await act(async () => {
+        olderRead.reject(new Error('stale failure'));
+        await olderRead.promise.catch(() => {});
+      });
+
+      expect(result.current.cards).toEqual(mockCards);
+      expect(result.current.error).toBeNull();
+    });
+
+    it('finishes loading when the first read is overtaken by a sync re-read', async () => {
+      const firstRead = deferred<LoyaltyCard[]>();
+      (cardRepository.getAllCards as jest.Mock)
+        .mockReturnValueOnce(firstRead.promise)
+        .mockResolvedValueOnce(mockCards);
+      const { result } = renderHook(() => useCards());
+      expect(result.current.isLoading).toBe(true);
+
+      await act(async () => {
+        announceCardsChanged();
+      });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.cards).toEqual(mockCards);
+
+      await act(async () => {
+        firstRead.resolve([]);
+        await firstRead.promise;
+      });
+
+      expect(result.current.cards).toEqual(mockCards);
+    });
+
+    it('removes its listener on unmount, so cards written later cause no re-read', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue([]);
+      const { result, unmount } = renderHook(() => useCards());
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(cardChangeListeners.size).toBe(1);
+
+      unmount();
+      expect(cardChangeListeners.size).toBe(0);
+      announceCardsChanged();
+
+      expect(cardRepository.getAllCards).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not update state when a read in flight resolves after unmount', async () => {
+      (cardRepository.getAllCards as jest.Mock).mockResolvedValue([]);
+      const { result, unmount } = renderHook(() => useCards());
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+
+      const lateRead = deferred<LoyaltyCard[]>();
+      (cardRepository.getAllCards as jest.Mock).mockReturnValue(lateRead.promise);
+      act(() => {
+        announceCardsChanged();
+      });
+      unmount();
+
+      await act(async () => {
+        lateRead.resolve(mockCards);
+        await lateRead.promise;
+      });
+
+      expect(result.current.cards).toEqual([]);
     });
   });
 

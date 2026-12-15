@@ -26,3 +26,7 @@ export {
   toggleFavorite,
   applyWatchUsageEvents
 } from './card-repository';
+
+// Announcements that a bulk upsert — a sync's download or a file import — has written cards
+// (Story 16.67)
+export { subscribeToCardChanges } from './card-changes';
