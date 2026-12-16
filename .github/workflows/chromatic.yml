@@ -70,12 +70,26 @@ jobs:
           node-version: '24'
           cache: 'yarn'
 
-      - name: Cache node modules
+      # WHY `node_modules` IS NOT CACHED HERE.
+      #
+      # Yarn 1 does NOT re-resolve a dependency tree onto an EXISTING node_modules: it
+      # trusts what is already there. A restored cache can therefore carry a hoisting
+      # decision that the current lockfile no longer agrees with — and the nested copy a
+      # package needs may simply be absent.
+      #
+      # That is not hypothetical: a restored tree made `@babel/helper-compilation-targets`
+      # resolve the hoisted `lru-cache@10`, whose export shape is `{ LRUCache }` rather
+      # than the callable default export it expects. The result is
+      # `TypeError: _lruCache is not a constructor` and every Storybook build fails —
+      # on `main` and on every Dependabot PR alike, with no code change to blame.
+      #
+      # `setup-node`'s `cache: 'yarn'` already caches the Yarn download cache (the
+      # tarballs), which is the part that actually saves time. The tree itself is rebuilt
+      # by `yarn install --frozen-lockfile` below, so it always matches the lockfile.
+      - name: Cache the Yarn download cache
         uses: actions/cache@v4
         with:
-          path: |
-            node_modules
-            ~/.cache/yarn
+          path: ~/.cache/yarn
           key: ${{ runner.os }}-yarn-sdk55-${{ hashFiles('**/yarn.lock') }}
           restore-keys: |
             ${{ runner.os }}-yarn-sdk55-
