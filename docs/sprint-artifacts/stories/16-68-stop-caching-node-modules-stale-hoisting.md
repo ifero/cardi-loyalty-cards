@@ -11,7 +11,7 @@ context:
   - '{project-root}/docs/cicd.md'
 ---
 
-# Story 16.67: Stop caching node_modules — a restored tree made every Storybook build fail
+# Story 16.68: Stop caching node_modules — a restored tree made every Storybook build fail
 
 Status: review
 

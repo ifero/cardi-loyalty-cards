@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 237 # counted from `### Story` headings on 2026-12-15 (1 added by Story 16.67; before that, 14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65), 1 by Story 16.67 (node_modules cache)
+totalStories: 237 # counted from `### Story` headings on 2026-12-15 (1 added by Story 16.67; before that, 14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65), 1 by Story 16.68 (node_modules cache)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -3681,7 +3681,7 @@ Found by ifero on 2026-12-15 while recording the App Store review video.
 
 **Notes:** spec at `docs/sprint-artifacts/stories/16-67-add-card-crash-and-post-login-refresh.md`.
 
-### Story 16.67: Stop caching node_modules — a restored tree made every Storybook build fail
+### Story 16.68: Stop caching node_modules — a restored tree made every Storybook build fail
 
 **As a** maintainer of the CI pipeline, **I want** the dependency tree CI builds to always match the lockfile, **So that** a dependency bump cannot fail for a reason that has nothing to do with the bump.
 

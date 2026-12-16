@@ -639,7 +639,7 @@ CI keychain setup:
 - **Check whether the same workflow fails on `main`.** If it does, the failure is the
   **pipeline**, not the change — a Dependabot bump is the victim, not the cause. This is the
   single fastest discriminator, and it is what ruled out the bumps in
-  [Story 16.67](sprint-artifacts/stories/16-67-stop-caching-node-modules-stale-hoisting.md).
+  [Story 16.68](sprint-artifacts/stories/16-68-stop-caching-node-modules-stale-hoisting.md).
 - **The classic shape is a `TypeError: … is not a constructor` from a dependency.** It means
   the package resolved a _different version_ of one of its own dependencies than the lockfile
   says it should. `lru-cache` is the known instance: v5 exports the class as a callable
