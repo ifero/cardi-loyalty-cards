@@ -28,8 +28,9 @@ WHAT READING THE CODE TURNED UP
 
 1. EIGHT SHEETS, FOUR SHAPES. Fingerprinted by button count and whether they map a list:
      - PICK ONE FROM A LIST (no buttons, renders a list): ThemePickerSheet, LanguagePickerSheet
-     - CONFIRM (two buttons): ExportConfirmationSheet, SignOutSheet, ImportPreviewSheet,
+     - CONFIRM (two buttons): ExportConfirmationSheet, ImportPreviewSheet,
        and DeleteAccountSheet step 1
+     - CHOOSE AND CONFIRM (three buttons): SignOutSheet -- keep cards, erase cards, Cancel
      - ACKNOWLEDGE (one button): ExportEmptyStateSheet, ImportErrorSheet
      - TYPE-TO-CONFIRM (two buttons + a text input): DeleteAccountSheet step 2
    `DeleteAccountSheet` is a TWO-STEP sheet — `useState<1 | 2>` — which is why it has four
@@ -211,16 +212,21 @@ top corners only, grabber, 24px margins, home indicator on the sheet.
 
 Inside:
 - the title "Sign Out?" in Space Grotesk 20px bold, ink #181824;
-- the body "You will return to guest mode. Your cards will remain on this device." in Inter
-  15px, muted #55555F, wrapping to two lines;
-- 24px of space, then two full-width buttons stacked with 8px between them:
-    "Sign Out" — the destructive action. BORDERLESS, no fill, no outline, label in #C41E1E,
-                 Inter 17px semibold, 52px tall. It is a TEXT button, not a red slab.
-    "Cancel"   — transparent with a 1px ink #181824 outline, ink text, 52px tall, 12px radius.
+- the body "You will return to guest mode. Keep your cards on this device, or erase them from
+  this device and its paired watch. Your account keeps its copy, but cards not yet synced to it
+  are lost for good if you erase." in Inter 15px, muted #55555F, wrapping to several lines;
+- 24px of space, then three full-width actions stacked with 8px between them:
+    "Sign out, keep cards"       — the reversible choice. Outlined: transparent with a 1px ink
+                                   #181824 border, ink text, 52px tall, 12px radius.
+    "Sign out and erase cards"   — the destructive action. BORDERLESS, no fill, no outline, label
+                                   in #C41E1E, Inter 17px semibold, 52px tall. It is a TEXT
+                                   button, not a red slab.
+    "Cancel"                     — outlined like "keep cards", 52px tall.
 
-The destructive action sits ABOVE Cancel, and Cancel is the one with visible structure — the
-bordered control is the safe one. Do not give the destructive button a red fill, a red
-border, or a red background of any kind.
+The two sign-out choices are alternatives, not a confirm and its cancel: "keep cards" sits ABOVE
+"erase cards", so the irreversible one is the lower of the two and the one nearest Cancel is the
+safe one. Do not give the destructive button a red fill, a red border, or a red background of
+any kind.
 
 
 -------------------------------------------------------------------------------

@@ -1248,7 +1248,10 @@ no tint, and no icon but the selected option's check.
   relabelled, so a screen reader's focus does not stay on a button that has changed under it.
 - **Actions.** The sheet's action — destructive for Sign Out and both delete steps, primary for
   Export, Import and OK — at 52px. A confirm sheet puts an outlined secondary Cancel beneath it,
-  also 52px and 8px apart; an acknowledge sheet holds its OK alone.
+  also 52px and 8px apart; an acknowledge sheet holds its OK alone. Sign Out is the one confirm
+  sheet with a choice inside it: Sign out, keep cards (secondary) sits above Sign out and erase
+  cards (destructive), since erasing is the irreversible one, and the two alternatives are not
+  the same action worded twice.
 - **Busy.** The pressed button keeps its look, shows a spinner and ignores presses; nothing else in
   the sheet dims or locks.
 - **A failed request** — sign out, delete, export — is one `RequestErrorBanner` (_Forms_), the first
