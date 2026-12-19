@@ -3,7 +3,7 @@ baseline_commit: '4bbfcbd1cd08640a3a80b08f6614744ee6cb8aac'
 title: 'The sign-out design frames still draw the old two-button sheet, so the design source contradicts the shipped screen'
 type: 'chore'
 created: '2026-11-25'
-status: 'backlog'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -77,6 +77,12 @@ A design file that contradicts the shipped screen is worse than no design file: 
 The Keep-vs-Cancel collision is the one thing that needs a human ruling. Three buttons in a stack, two of them outlined, reads as one primary action that has vanished. The options are: Cancel becomes a tertiary (borderless, muted) action while Keep stays secondary; or Cancel keeps the outline and Keep becomes tertiary; or Cancel moves out of the stack entirely and becomes the sheet's close affordance. Whichever is chosen, the frame, the prompt and the component must show the same thing.
 
 ## Implementation Notes
+
+- Executed 2026-12-19 in a worktree of `main` at `87ed475` (after #354 merged).
+- Frame D, the Stitch prompt (frame-D section and the sheet-shape list at `:31`) and the design
+  system's _Actions_ paragraph now show the shipped three-action sheet.
+- The Keep-vs-Cancel question was settled as **leave both outlined**: both are safe actions, and
+  only the destructive erase needs to look different. No change to `SignOutSheet.tsx` follows.
 
 - Source issue: #313, filed from
   `docs/sprint-artifacts/stories/16-45-signout-keep-or-erase-cards.md` section "Found, not fixed".
