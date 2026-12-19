@@ -91,12 +91,16 @@ const runStage = (mutate: (docs: string) => void = () => {}): string[] => {
     mutate(docs);
     // Git hooks export GIT_DIR and friends. Inherited, they point `git init` at the real
     // repository (it once set core.bare there), so the temp repo gets an environment without them.
+    // The cast is deliberate: `Object.fromEntries` widens every value to `string`, and the Expo
+    // types that `expo start` generates (`expo-env.d.ts`) narrow `process.env.NODE_ENV` to a
+    // literal union. CI never has those generated files, so this must type-check with and
+    // without them -- do not "simplify" the cast away.
     const gitEnv = {
       ...Object.fromEntries(
         Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
       ),
       NODE_ENV: 'test'
-    };
+    } as NodeJS.ProcessEnv;
     const git = (...args: string[]) =>
       execFileSync('git', ['-C', path.join(dir, 'source'), ...args], {
         stdio: 'ignore',
