@@ -132,7 +132,9 @@ describe('landing page store badges (Story 24.6)', () => {
     );
   });
 
-  it('links the App Store to an apps.apple.com listing, or to # until the app record exists', () => {
-    expect(linkFor('app-store')).toMatch(/^(#|https:\/\/apps\.apple\.com\/app\/id\d+)$/);
+  it('links the App Store to the apps.apple.com listing', () => {
+    expect(linkFor('app-store')).toMatch(
+      /^https:\/\/apps\.apple\.com\/(?:[a-z]{2}\/)?app\/(?:[^/"]+\/)?id6759060240$/
+    );
   });
 });
