@@ -16,6 +16,7 @@ This document describes the current GitHub Actions and Fastlane CI/CD pipeline f
   - [Store Upload (Final Release)](#store-upload-final-release)
   - [Nightly Internal Builds](#nightly-internal-builds)
   - [Site Deploy](#site-deploy)
+  - [Supabase Deploy](#supabase-deploy)
 - [Fastlane & Native Build Notes](#fastlane--native-build-notes)
 - [Sentry (crash reporting)](#sentry-crash-reporting)
 - [Release Runbooks](#release-runbooks)
@@ -45,6 +46,8 @@ flowchart LR
   PUSH -->|public site files change| SITE["site-deploy.yml"]
   SITE -->|SFTP| OVH["cardiapp.eu (OVHcloud)"]
   SITE -->|redirect stubs| PAGES["GitHub Pages"]
+  PUSH -->|supabase config or functions change| SUPA["supabase-deploy.yml"]
+  SUPA -->|Edge Functions| SUPAPROD["Supabase (production)"]
   CRON["Nightly cron 02:17 UTC<br/>or workflow_dispatch"] --> NIGHTLY["nightly-builds.yml"]
   NIGHTLY --> PRE{"preflight: anything<br/>binary-affecting changed<br/>since nightly/*?"}
   PRE -->|no| SKIP["skipped (green)"]
@@ -63,6 +66,7 @@ flowchart LR
 - `.github/workflows/store-upload.yml`
 - `.github/workflows/nightly-builds.yml`
 - `.github/workflows/site-deploy.yml`
+- `.github/workflows/supabase-deploy.yml`
 
 ## Workflow Details
 
@@ -334,6 +338,33 @@ Hosting facts (ADR-2026-11-04-001):
 - Plan: OVHcloud free web hosting (100 MB), activated with the domain. **Tier and datacentre: to be read by ifero** in the Control Panel (_Web Cloud > Hosting plans > cardiapp.eu > General information_) and recorded here. Expected: the free plan, in Gravelines (GRA). Live on 2026-11-10: `cardiapp.eu` answers from Apache with a Let's Encrypt certificate (`CN=cardiapp.eu`, expires 2027-02-02), still serving OVHcloud's placeholder page, with no HTTP redirect until the first deploy.
 - **Cluster moves:** OVHcloud may move the site to another cluster. That changes the SFTP host and its host key, and the upload then fails on the host-key check. Refresh `OVH_SFTP_HOST` and `OVH_SFTP_KNOWN_HOSTS`, then re-run.
 - **Uptime:** a Sentry uptime monitor (EU organisation) watches `https://cardiapp.eu/` and `https://cardiapp.eu/privacy-policy.html` and alerts ifero by email. Story 18.10 adds `/.well-known/apple-app-site-association`. OVHcloud incidents: `web-cloud.status-ovhcloud.com`.
+
+### Supabase Deploy
+
+File: `.github/workflows/supabase-deploy.yml`
+
+Deploys every Edge Function under `supabase/functions/` to the production Supabase project, with the per-function settings in `supabase/config.toml` (today: `delete-account`, with `verify_jwt = false`). Before this workflow the deploy was a manual `yarn supabase:functions:deploy`, done once: when the project moved to ES256 session tokens, the gateway's JWT check rejected every call to `delete-account` (401 `UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM`) and account deletion stayed broken in production until the function logs were read.
+
+Triggers:
+
+- `push` to `main` touching `supabase/config.toml` or `supabase/functions/**` (the shared `_shared/` modules included). Nothing else deploys: not a migration, nor the workflow file itself.
+- `workflow_dispatch`, from `main` only (any other branch fails at the first step).
+
+The `deploy` job installs the Supabase CLI (pinned to the version `yarn.lock` resolves), runs `supabase functions deploy --use-api` (server-side bundling, no Docker), lists the deployed functions, then calls `delete-account` without a token: the function itself must answer `Missing auth token`. Any other answer means the gateway is rejecting calls again, and the job is red.
+
+Notes:
+
+- **Functions only.** It never runs `supabase config push` or `supabase db push`. The rest of `config.toml` describes the local stack, and pushing it would overwrite production auth settings. Migrations are still applied by hand.
+- **No `--prune`.** A function that exists in the project but not in the repository is left alone.
+- **Concurrency:** one run at a time, never cancelled midway.
+
+Secrets (repository → Settings → Secrets and variables → Actions):
+
+| Secret                  | Value                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `SUPABASE_ACCESS_TOKEN` | A personal access token from the Supabase dashboard (_Account > Access Tokens_), for the project owner |
+
+The project ref is not a secret (it is the host name in `EXPO_PUBLIC_SUPABASE_URL`) and is set in the workflow.
 
 ## Fastlane & Native Build Notes
 
@@ -706,4 +737,5 @@ CI keychain setup:
 - `.github/workflows/store-upload.yml`
 - `.github/workflows/nightly-builds.yml`
 - `.github/workflows/site-deploy.yml`
+- `.github/workflows/supabase-deploy.yml`
 - `docs/adr-2026-11-04-share-page-hosting.md`
