@@ -132,9 +132,7 @@ describe('landing page store badges (Story 24.6)', () => {
     );
   });
 
-  it('links the App Store to the apps.apple.com listing', () => {
-    expect(linkFor('app-store')).toMatch(
-      /^https:\/\/apps\.apple\.com\/(?:[a-z]{2}\/)?app\/(?:[^/"]+\/)?id6759060240$/
-    );
+  it('links the App Store to the storefront-neutral apps.apple.com listing', () => {
+    expect(linkFor('app-store')).toBe('https://apps.apple.com/app/id6759060240');
   });
 });

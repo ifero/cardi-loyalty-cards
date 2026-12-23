@@ -9,7 +9,7 @@
 > Your loyalty cards, on your wrist — instant, offline, and friction-free at the checkout.
 
 <p align="center">
-  <a href="https://apps.apple.com/it/app/card%C3%AC-carte-fedelt%C3%A0/id6759060240"><img src="docs/assets/badges/app-store.svg" alt="Download on the App Store" height="54" /></a>
+  <a href="https://apps.apple.com/app/id6759060240"><img src="docs/assets/badges/app-store.svg" alt="Download on the App Store" height="54" /></a>
   &nbsp;&nbsp;
   <a href="https://play.google.com/store/apps/details?id=com.iferoporefi.myloyaltycards"><img src="docs/assets/badges/google-play.svg" alt="Get it on Google Play" height="54" /></a>
 </p>
@@ -65,7 +65,7 @@ Cardì is free, with no ads, no subscriptions and no account required.
 
 | Store                                                                                       | Devices                                   |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| [App Store](https://apps.apple.com/it/app/card%C3%AC-carte-fedelt%C3%A0/id6759060240)       | iPhone, with the Apple Watch app included |
+| [App Store](https://apps.apple.com/app/id6759060240)                                        | iPhone, with the Apple Watch app included |
 | [Google Play](https://play.google.com/store/apps/details?id=com.iferoporefi.myloyaltycards) | Android phones                            |
 
 The app speaks **English and Italian** and follows the system's light or dark appearance. It is iPhone-only on Apple's side: there is no iPad layout.
