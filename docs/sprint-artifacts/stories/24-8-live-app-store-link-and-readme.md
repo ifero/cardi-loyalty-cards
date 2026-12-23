@@ -2,7 +2,7 @@
 title: 'Live App Store link and README refresh'
 type: 'feature'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 baseline_commit: '049396ca16fdcd5767afd730ba10792834d8935d'
 route: 'dispatch'
 review_loop_iteration: 0
