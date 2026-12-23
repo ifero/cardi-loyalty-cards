@@ -12,7 +12,7 @@ project_name: 'myLoyaltyCards'
 user_name: 'Ifero'
 date: '2025-01-03'
 totalEpics: 24
-totalStories: 237 # counted from `### Story` headings on 2026-12-15 (1 added by Story 16.67; before that, 14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65), 1 by Story 16.68 (node_modules cache)
+totalStories: 238 # counted from `### Story` headings on 2026-12-15 (1 added by Story 16.67; before that, 14 added by the GitHub issue audit on 2026-11-25, 1 by Story 16.60, 1 by Story 16.61, 1 by Story 16.64, 2 by Story 16.65), 1 by Story 16.68 (node_modules cache), 1 by Story 24.8 (live App Store link)
 aligned_with_tracker: '2026-08-02'
 authoritative_source: 'docs/sprint-artifacts/sprint-status.yaml'
 ---
@@ -5054,3 +5054,16 @@ that** I know what I am installing.
 - The real-Apple-Watch pass is confirmed on the release candidate. ifero verified the nightly
   builds on a real Apple Watch as of 2026-11-02, which supersedes the 2026-10-30 accepted risk.
 - Nothing is submitted for public release until every row is filled.
+
+### Story 24.8: Live App Store Link and README Refresh
+
+**As a** person who finds Cardì on its site or on GitHub, **I want** the App Store badge to open the
+listing, **So that** I can install the app from where I am reading about it.
+
+**Acceptance Criteria:**
+
+- The landing page's App Store badge links to `https://apps.apple.com/app/id6759060240`, a
+  storefront-neutral URL, and no longer says "coming soon".
+- The README shows the App Store and Google Play badges, linked to the listings.
+- The README shows the app in screenshots, says how to get it and how it is used, and no longer
+  lists Wear OS as planned.

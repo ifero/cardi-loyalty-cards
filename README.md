@@ -8,7 +8,27 @@
 
 > Your loyalty cards, on your wrist — instant, offline, and friction-free at the checkout.
 
-**Cardì** is an offline-first mobile app for storing and instantly displaying retail loyalty cards. It pairs a React Native (Expo) phone app with a native **Apple Watch** companion so you can raise your wrist, tap once, and show your barcode — **no phone, no network, no waiting** at the moment that matters most.
+<p align="center">
+  <a href="https://apps.apple.com/app/id6759060240"><img src="docs/assets/badges/app-store.svg" alt="Download on the App Store" height="54" /></a>
+  &nbsp;&nbsp;
+  <a href="https://play.google.com/store/apps/details?id=com.iferoporefi.myloyaltycards"><img src="docs/assets/badges/google-play.svg" alt="Get it on Google Play" height="54" /></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/home-card-list.jpg" alt="The card list on iPhone" width="230" />
+  &nbsp;
+  <img src="docs/assets/screenshots/barcode-display.jpg" alt="A card's barcode, full screen" width="230" />
+  &nbsp;
+  <img src="docs/assets/screenshots/watch-card-list.jpg" alt="The card list on Apple Watch" width="170" />
+</p>
+
+<p align="center">
+  <a href="https://cardiapp.eu/">cardiapp.eu</a> ·
+  <a href="https://cardiapp.eu/privacy-policy.html">Privacy policy</a> ·
+  <a href="https://www.chromatic.com/library?appId=6a4fc5ac9de1aaad76bfb550">Component gallery</a>
+</p>
+
+**Cardì** is an offline-first mobile app for storing and instantly displaying retail loyalty cards. It pairs a React Native (Expo) phone app with native **Apple Watch** and **Wear OS** companions so you can raise your wrist, tap once, and show your barcode — **no phone, no network, no waiting** at the moment that matters most.
 
 It is a community-driven, open-source passion project with **no monetization and no advertising**, built end-to-end with the [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) **Spec-Driven Development (SDD)** methodology.
 
@@ -20,6 +40,8 @@ It is a community-driven, open-source passion project with **no monetization and
 
 ## Table of Contents
 
+- [Get the App](#get-the-app)
+- [How It Works](#how-it-works)
 - [Why Cardì?](#why-cardì)
 - [Key Features](#key-features)
 - [Platforms & Status](#platforms--status)
@@ -34,6 +56,29 @@ It is a community-driven, open-source passion project with **no monetization and
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [License](#license)
+
+---
+
+## Get the App
+
+Cardì is free, with no ads, no subscriptions and no account required.
+
+| Store                                                                                       | Devices                                   |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| [App Store](https://apps.apple.com/app/id6759060240)                                        | iPhone, with the Apple Watch app included |
+| [Google Play](https://play.google.com/store/apps/details?id=com.iferoporefi.myloyaltycards) | Android phones                            |
+
+The app speaks **English and Italian** and follows the system's light or dark appearance. It is iPhone-only on Apple's side: there is no iPad layout.
+
+---
+
+## How It Works
+
+1. **Add your cards** — scan the barcode with the camera, pick it out of a photo, or type the number in. Choose the shop from the brand catalogue and the card gets its logo and colour.
+2. **Sync to your wrist** — the phone pushes your cards to the watch on its own. There is nothing to set up on the watch, and nothing to edit there: it is a read-only copy.
+3. **Show at checkout** — raise your wrist, tap the card, and the barcode fills the screen at full brightness. On the phone it is the same one tap from the card list.
+
+Everything above works in airplane mode. An account is only needed if you want your cards backed up and shared between phones.
 
 ---
 
@@ -53,11 +98,11 @@ The app targets the **European Union** market, beginning with an Italian brand c
 ## Key Features
 
 - 📴 **Offline-first** — every card is stored locally (SQLite on the phone, SwiftData on the watch). The app is fully functional in airplane mode, basements, and rural areas. No loading screens.
-- ⌚ **Apple Watch companion** — a native watchOS app that displays your cards and barcodes directly on your wrist, kept in sync from the phone.
+- ⌚ **Watch companions** — native watchOS (SwiftUI) and Wear OS (Compose) apps that display your cards and barcodes directly on your wrist, kept in sync from the phone.
 - ➕ **Card management** — add cards by scanning a barcode with the camera, scanning from a photo, or entering details manually. Edit, delete, and mark favorites.
 - 🔢 **Multi-format barcodes** — render CODE128, EAN13, EAN8, QR, CODE39, and UPC-A, with a high-contrast / brightness-boost display mode for reliable scanning.
 - 🧠 **Smart sorting** — most-recently-used and frequently-used cards float to the top; pinned favorites stay one tap away.
-- 🏷️ **Brand catalogue** — a curated catalogue (starting with Italy) provides brand logos and metadata, delivered as JSON and cacheable offline. The same catalogue is generated for the watch.
+- 🏷️ **Brand catalogue** — a curated catalogue (starting with Italy, 73 brands so far) provides brand logos and metadata, delivered as JSON and cacheable offline. The same catalogue is generated for the watch.
 - 🔐 **Optional accounts & cloud sync** — use the app fully as a guest, or sign in (Supabase Auth, OTP email verification) to back up and sync cards across devices.
 - 🛡️ **Privacy & GDPR** — built for EU compliance: data export, account/data deletion, and explicit consent.
 - 🌍 **Internationalization** — English and Italian, with light & dark mode that follows the system preference.
@@ -66,12 +111,12 @@ The app targets the **European Union** market, beginning with an Italian brand c
 
 ## Platforms & Status
 
-| Platform        | Status               | Notes                                                                  |
-| --------------- | -------------------- | ---------------------------------------------------------------------- |
-| iOS (phone)     | ✅ Active            | Primary platform                                                       |
-| Apple Watch     | ✅ Active            | Native watchOS app embedded in the iOS app via `@bacons/apple-targets` |
-| Android (phone) | ✅ Active            | Shared React Native codebase                                           |
-| Wear OS         | 🗺️ Planned (Epic 10) | Native Kotlin / Jetpack Compose companion                              |
+| Platform        | Status    | Notes                                                                                                           |
+| --------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
+| iOS (phone)     | ✅ Active | Primary platform                                                                                                |
+| Apple Watch     | ✅ Active | Native watchOS app embedded in the iOS app via `@bacons/apple-targets`                                          |
+| Android (phone) | ✅ Active | Shared React Native codebase                                                                                    |
+| Wear OS         | 🧪 Built  | Native Kotlin / Compose app in `watch-android/`, a separate Play artifact; not yet verified on a physical watch |
 
 > **Note:** Apple does not allow standalone watchOS binary uploads. The watch app ships **inside the iOS app archive** (Continuous Native Generation), not as a separate build.
 
@@ -99,10 +144,10 @@ The app targets the **European Union** market, beginning with an Italian brand c
 
 ### Watch app (native)
 
-| Platform | Language           | UI              | Storage   |
-| -------- | ------------------ | --------------- | --------- |
-| watchOS  | Swift              | SwiftUI         | SwiftData |
-| Wear OS  | Kotlin _(planned)_ | Jetpack Compose | Room      |
+| Platform | Language | UI              | Storage   |
+| -------- | -------- | --------------- | --------- |
+| watchOS  | Swift    | SwiftUI         | SwiftData |
+| Wear OS  | Kotlin   | Jetpack Compose | Room      |
 
 ### Backend & tooling
 
@@ -175,6 +220,7 @@ myLoyaltyCards/
 ├── core/                 # Business logic: database, sync, auth, catalogue, settings, privacy, schemas
 ├── catalogue/            # Brand catalogue JSON (e.g. italy.json) + types
 ├── targets/watch/        # Native watchOS app (SwiftUI + SwiftData), generated via @bacons/apple-targets
+├── watch-android/        # Native Wear OS app (Kotlin + Compose), a standalone Gradle project
 ├── watch-ios/            # watchOS test/build scripts, unit & UI tests, catalogue generator
 ├── supabase/             # Supabase migrations & Edge Functions
 ├── fastlane/             # Build & signing automation
