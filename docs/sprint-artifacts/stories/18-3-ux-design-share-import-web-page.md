@@ -2,7 +2,8 @@
 title: 'UX design for share, import preview and web share page'
 type: 'chore'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '3e36bbd5178fc477b37655f7afc5837862c05745'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -62,9 +63,9 @@ context:
 
 **Execution:**
 
-- [ ] `docs/ux-designs/18-3-share-import-web-page.md` -- three surfaces, light/dark, EN/IT, five answers, copy/wireframes, tokens. Rationale: one approved source.
+- [x] `docs/ux-designs/18-3-share-import-web-page.md` -- three surfaces, light/dark, EN/IT, five answers, copy/wireframes, tokens. Rationale: one approved source.
 - [ ] Present to ifero; record dated approval in Implementation Notes; make path available for dependent links. Rationale: approval gate.
-- [ ] `yarn format:check` -- prettier validates `docs/*.md`.
+- [x] `yarn format:check` -- prettier validates `docs/*.md`.
 
 **Acceptance Criteria:**
 
@@ -75,6 +76,12 @@ context:
 - Given the approved document, when stored, then it is at `docs/ux-designs/18-3-share-import-web-page.md` and available for each dependent story to link.
 
 ## Implementation Notes
+
+- Written 2026-12-26 by Sally (`bmad-agent-ux-designer`) with the `impeccable` design skill (shape) and the house design system; stored at `docs/ux-designs/18-3-share-import-web-page.md`.
+- Covers: the Share section on card detail (placement, two rows, permanent bearer footnote), the share-sheet message, the copy toast, the import preview (unknown brand fallback, unknown format state), the duplicate prompt, the four 18.2 decode-failure states, and the public web share page with its corrupt-token state — all in light/dark and EN/IT, with the full copy deck and token/component mapping.
+- The five Epic 18.3 answers are in section 0; the token-first decision (barcode panel stays white in both themes) and the `cardi://card/import#<token>` scheme (ifero, 2026-12-26) are recorded where they apply.
+- **Approval status: PENDING.** Presented to ifero for review on 2026-12-26; no dated approval is recorded yet, so 18.4, 18.5 and 18.8 stay blocked until ifero signs off (AC4).
+- `yarn format:check` and `yarn lint` exit 0.
 
 ## Spec Change Log
 
