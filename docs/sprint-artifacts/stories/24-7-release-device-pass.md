@@ -2,7 +2,7 @@
 title: 'Release device pass [Gate]'
 type: 'chore'
 created: '2026-11-04'
-status: 'ready-for-dev'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
