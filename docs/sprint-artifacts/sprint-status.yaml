@@ -47,7 +47,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-01-03
-last_updated: 12-23-2026 17:30
+last_updated: 12-26-2026 15:03
 project: myLoyaltyCards
 project_key: NOKEY
 tracking_system: file-system
@@ -57,133 +57,6 @@ story_location: docs/sprint-artifacts # BMAD implementation_artifacts root; stor
 # LAST SPRINT (completed)
 # ============================================
 last_sprint:
-  # COMMITTED 2026-10-24 (Sprint 21 -> 22 roll-over), per ifero: 22-10 FIRST, then the three
-  # Epic 23 stories STAGED here on 2026-10-01 (Sprint 20 -> 21 roll-over). Committed BEFORE
-  # refinement, like Sprint 21: none of the four has a story file on any git ref (179 refs
-  # scanned 2026-10-24), so the waves were PROVISIONAL until the specs' Code Maps existed.
-  # REFINED 2026-10-25: all four specs approved by ifero ("Approve and stop"); the waves below are
-  # now DERIVED from their Code Maps by file overlap.
-  number: 22
-  name: 'Sprint 22: Finishing the Redesign — Onboarding and the Watch (Epics 22 and 23)'
-  goal: "Finish the Cardì redesign. Onboarding first (22-10): Epic 22's Wave B, unblocked at this roll-over by the adopted illustration set, whose four drawings and Welcome brand moment are already built as Lottie (#278). Then the watch half: implement the watch grammar Story 23-1 wrote in Sprint 20, surface by surface: the watchOS app (23-2: `CardListView`, `BarcodeFlashView`), the Wear OS app (23-3: `CardListScreen`, `BarcodeScreen`, `SortPickerScreen`) and the Apple Watch widget and complication (23-4). The Wear part is overdue rather than merely next: the Wear OS app in the Cardì 1.0.0 build still paints the pre-rebrand palette, which 23-3 owns."
-  status: completed # CLOSED 2026-10-30 at the Sprint 22 -> 23 roll-over, per ifero ("lets close the sprint"): all FOUR stories done, each merged as its own PR and in wave order. CROSS-CHECKED AT CLOSE against every key this sprint flipped to `done` and every merge in its window (`0c6ae95..bd560ad`): nothing is missing from `stories` or from a wave, and there were no mid-sprint story additions. Previously `planned`, and NEVER advanced to `in-progress` when 22-10 was picked up on 2026-10-26: the status drifted for the whole sprint (see notes). REFINEMENT GATE CLEARED 2026-10-25; COMMITTED 2026-10-24 at the Sprint 21 -> 22 roll-over, per ifero, BEFORE its refinement gate. The retrospective was RUN — see the `retrospective` field.
-  planning_date: 2026-10-24
-  start_date: 2026-10-26 # first story started (22-10, wave_1)
-  end_date: 2026-10-30 # last story merged (23-4, #287)
-  completed_date: 2026-10-30
-  epics: [22, 23]
-  stories:
-    - 22-10-onboarding
-    - 23-2-watchos-implementation
-    - 23-3-wear-os-implementation
-    - 23-4-watch-widget-and-complication
-  waves:
-    wave_1:
-      stories: [22-10]
-      note: "FIRST, per ifero: it closes the phone redesign. DERIVED 2026-10-25 from the Code Maps: it shares no file with any Epic 23 story (it writes `features/onboarding/`, `shared/i18n/locales/`, `jest.setup.js`, `package.json`, `yarn.lock` and `cardi-design-system.md`), so going first is ifero's priority, not a file constraint, and Epic 23 need not wait for it to merge. It adds the sprint's one native module, `lottie-react-native` (`~7.3.4`), so it needs a new native build. It plays the adopted Lottie files from #278 and takes the mark from `assets/images/cardi-mark-inline.svg`, not the frames' stand-in ì."
-    wave_2:
-      stories: [23-2, 23-3]
-      note: "watchOS and Wear OS, PARALLEL-SAFE by file (DERIVED 2026-10-25). 23-2 writes only the `targets/watch/` Swift, its contract suites, `test/watch-accent.test.ts` and an unrun UI test; 23-3 writes only the `watch-android/` Kotlin, its README and a new `test/wear-cardi-palette.test.ts`. Their one shared file is `cardi-watch-grammar.md`: each records its own platform, but both repoint the same stale §4.2 table, a column each, so the second to land rebases that table. 23-2 ends on ifero's Apple Watch (the cream title and the §6a clock-strip measurement). 23-3's hardware pass is an ACCEPTED RISK, with no Wear OS device, and Story 21.5 AC5 (the Wear store screenshots) stays open."
-    wave_3:
-      stories: [23-4]
-      note: "The complication, AFTER 23-2. Not a file constraint: the two share no source file (23-4 writes `targets/watch-widget/`, `scripts/build-brand-icons.mjs`, the complication frames' generator and their tests). They share the Apple watch build, the watch simulator and ifero's Apple Watch pass, and the grammar's §4.2 table once more. 23-4 also HALTS mid-build for ifero's pick between the full mark and a one-bar reduction, rendered in all four families, full colour and tinted."
-  notes: |
-    Committed 2026-10-24 at the Sprint 21 -> 22 roll-over, per ifero ("commit Sprint 22 as 22-10
-    first plus the staged Epic 23 stories"), with all eight Sprint 21 stories done.
-
-    REFINED 2026-10-25, all four through `bmad-build` by its new-story route, each approved by ifero
-    with "Approve and stop" and committed before the next run so each started on a clean tree. Every
-    spec ran over the skill's 1,600-token guide (about 3,400 to 4,000) and ifero kept each whole.
-    The decisions: 22-10, a highlight shown again rests on its last frame; 23-2, a tap no longer
-    leaves the barcode; 23-3, the same, no Wear OS device (an accepted risk) and 21.5 AC5 left open;
-    23-4, the full mark rendered against a one-bar reduction with a halt for the pick, and two lines
-    on the rectangular family. The waves are re-derived from the Code Maps (see waves). Two traps the
-    specs name: the design frames draw a stand-in ì, not the shipped mark (22-10, 23-4), and the
-    grammar's "shipped" columns predate Stories 21.2a and 21.3 (23-2 to 23-4).
-
-    22-10 JOINS, AND LEADS. Sprint 21 excluded it as BLOCKED on a commissioned illustration set
-    that did not exist. The gate cleared by adoption rather than commission: on 2026-10-23/24
-    ifero adopted a hand-drawn set of four onboarding drawings (welcome, all your cards, scan or
-    type, your data) on a private Design canvas, together with their motion, a dark-mode rule and
-    the Welcome brand moment D ("scan, then settle"). The drawings and the Lottie files built from
-    them merged as #278. This roll-over lifts the block where it was written: the design system's
-    Illustrations section and the epic's Story 22.10 text, in the same change.
-
-    FOUR STORIES, NOT RE-SIZED BY COUNT. Sprint 21 delivered eight, but each Epic 23 story is a
-    whole surface that ends on hardware, and 22-10 brings the sprint's one new native module.
-    Size from the specs once they exist.
-
-    NEXT SPRINT LEFT UNSTAGED: choosing Sprint 23 was not part of this roll-over. The NOT CHOSEN
-    list below, carried from the staged block, is the candidate list for it.
-
-    Staged 2026-10-01 at the Sprint 20 -> 21 roll-over, per ifero, chosen from four options
-    offered there: Epic 23, the SDK 57 thread, Epic 14, or leaving the slot unstaged. It keeps the
-    redesign thread running after Wave A, as the Sprint 21 block's own alternatives list
-    anticipated ("un-gated if 23-1 lands in Sprint 20 as planned"; it did).
-
-    WHY IT IS MORE THAN NEXT IN LINE. 23-3 owns the Wear OS palette, and on main that palette is
-    still pre-rebrand: `CarbonTheme.kt` keeps `BrandPrimaryDark = #4DA3FF` as the primary and
-    `FavoriteStarTint = #F59E0B`, an orange the Cardì system bans by name. Both are marked stale
-    and left for "the emulator pass 23.3 carries" (see 21-5's key), so every build of the Cardì
-    release carries a Wear app in the old colours, and 21-5's AC5 (the Wear store screenshots)
-    has 23-3 as one of its three blockers: a capture today would bake both colours into the
-    listing.
-
-    VALIDATION CONSTRAINT, read before refining: every story here ends on hardware. 23-2 must be
-    verified on a real Apple Watch; 23-3 on round and square AVDs AND a real device, with rotary
-    input verified on hardware because it cannot be injected headlessly; 23-4 decides between the
-    full mark and its reduction against a rendered complication. That is the DEC-E10-RETRO-001
-    shape again: plan the device passes, or record the accepted risk knowingly rather than by
-    default.
-
-    THREE STORIES, BUT EACH IS A WHOLE SURFACE. Size the sprint from the specs at the planning
-    that commits it, not from the count.
-
-    NOT CHOSEN: the list that stood here moved to `current_sprint` (Sprint 23) at this close, as
-    its candidate list.
-
-    CLOSED 2026-10-30 at the Sprint 22 -> 23 roll-over, per ifero. All FOUR stories are `done`,
-    each merged as its own PR, in wave order: 22-10 (#282), 23-2 (#285), 23-3 (#286) and 23-4
-    (#287). Four planned, four delivered, no mid-sprint story additions. 23-4's decision 3 (the
-    per-card complication tap and the `topCardId` write, 2026-10-30) widened 23-4 inside its own
-    story and is recorded on its key. The close-time cross-check (every key this sprint flipped to
-    `done`, against every merge in `0c6ae95..bd560ad`) found nothing to reconcile: the window's
-    other commits are the four post-merge `chore(sprint)` flips. With 22-10 and 23-4 merged, Epics
-    22 and 23 are both complete, and both close at this roll-over.
-
-    THE DERIVED WAVES HELD: the stories merged in wave order, and 23-2 and 23-3 were parallel-safe
-    by file. The seam the waves could not see was the grammar: 23-2 amended its §8 (crown paging,
-    added at ifero's request at the walkthrough) after 23-3's spec froze, and 23-3 halted on the
-    conflict and was re-specced (retro P-3).
-
-    THE BLOCK DRIFTED: `status` stayed `planned` from the refinement gate to this close; nothing
-    advanced it when 22-10 was picked up (retro follow-through, item 1).
-
-    CARRIED OUT OF THIS SPRINT, `done` on the tracker but still owed:
-      - The Wear OS round barcode draws an EAN-13 at 1 px per module on a 384 px screen
-        (pre-existing since Epic 10): `epic-23-retro-item-1`, the retro's most serious open finding.
-      - The real-Apple-Watch pass (23-2 AC4, 23-4's Apple Watch list) was never run: ACCEPTED AS A
-        RISK by ifero at the retro (2026-10-30). Recording that in the grammar and the two specs is
-        `epic-23-retro-item-2`.
-      - Follow-up issues: #281 (22-10) and #284 (23-2) open; 23-3's and 23-4's were never filed
-        (`epic-23-retro-item-5`).
-      - Android, VoiceOver and TalkBack for 22-10, and no Wear OS device at any point (23-3's
-        accepted risk).
-      - The eleven retro action items `epic-23-retro-item-1` to `-11`, all `open`. None of Wave A's
-        twelve moved during this sprint; item 11 was closed at the retro on its outcome.
-
-  retrospective: |
-    RUN 2026-10-30: docs/sprint-artifacts/epic-23-retro-2026-10-30.md, covering Epic 23 in full and
-    22-10 as Epic 22's Wave B (the short retro Wave A's promised). The machine verdict for Epic 23
-    was `rejected`, because 23.2's real-Apple-Watch AC was unmet with no decision; ifero decided on
-    2026-10-30 to accept that pass as a risk, so the recorded verdict is `accepted-with-open-items`.
-    Wave B scored `accepted-with-open-items`. Eleven action items were appended
-    (`epic-23-retro-item-1` to `-11`), all `open`, and Wave A's item 11 moved to `done`.
-
-# ============================================
-# CURRENT SPRINT
-# ============================================
-current_sprint:
   # OPENED EMPTY 2026-10-30 at the Sprint 22 -> 23 roll-over, per ifero: Sprint 22 left the next
   # sprint unstaged, so this block held only the candidate list.
   # COMMITTED 2026-11-03 at sprint planning, per ifero: the first public store release, on all four
@@ -194,9 +67,11 @@ current_sprint:
   number: 23
   name: 'Sprint 23: Cardì 1.0 — The First Store Release (Epic 24)'
   goal: "Put Cardì 1.0 in the App Store and on Google Play — phone, Apple Watch, Android and Wear OS together. Clear what store review rejects first (the privacy copy and the store disclosures, the iOS privacy manifest, Play's target SDK), then fix what is wrong on a device today (the watch deep link, the Wear round barcode, the UPC-E mapping, the fatal Android screens crash) and get Android crashes reporting, and close on the store listings and the four-platform device pass that 21-7 closed without."
-  status: in-progress # STARTED 2026-11-04 by ifero, after all eleven stories were refined and approved (every spec `ready-for-dev`). COMMITTED 2026-11-03, per ifero. Scope decided in three answers: all four platforms (Android and Wear OS are already on Play testing tracks with internal testers), email sign-in as built, SDK 57 after launch. `epic-23-retro-item-4` applied here: every open action item is placed in a wave below or re-parked with a reason in the notes.
+  status: completed # CLOSED 2026-12-26 at the Sprint 23 -> 24 roll-over, per ifero: eleven of the twelve planned stories are `done` and merged, in wave order; 24-7 (the release gate) is `in-progress` and CARRIED INTO SPRINT 24. CROSS-CHECKED AT CLOSE against every key this sprint flipped to `done` and every merge in its window (`b41d9de..e66b269`): see the notes. Previously `in-progress` from 2026-11-04. The retrospective was NOT run — see the `retrospective` field.
   planning_date: 2026-11-03
-  start_date: 2026-11-04 # sprint started after refinement; no story in progress yet
+  start_date: 2026-11-04 # sprint started after refinement (first story 24-1, wave_1, merged 2026-11-06, #293)
+  end_date: 2026-12-23 # last planned story merged (24-8, #358)
+  completed_date: 2026-12-26
   epics: [24, 16, 18]
   stories:
     - 24-1-privacy-copy-and-store-disclosures
@@ -323,6 +198,83 @@ current_sprint:
         until they are converted or re-planned.
       - Epic 18 (share links): still blocked on the custom-domain registration, an open action
         item only ifero can discharge.
+
+    CLOSED 2026-12-26 at the Sprint 23 -> 24 roll-over, per ifero. ELEVEN of the TWELVE planned
+    stories are `done`, each merged as its own PR: 24-1 (#293), 24-2 (#295), 24-3 (#296),
+    24-4 (#299), 24-5 (#300), 16-25 (#301), 16-38 (#302), 18-1 (#304), 18-9 (#305), 24-6 (#308)
+    and the mid-sprint addition 24-8 (#358). The one story still open is 24-7 (the release gate),
+    `in-progress` since 2026-12-23 (#359): the iOS app is live on the App Store (id6759060240)
+    and the Play closed test (12 testers, 14 consecutive days) started the same day. It is
+    CARRIED INTO SPRINT 24 (see `current_sprint`), not closed here.
+
+    CROSS-CHECKED AT CLOSE against every key this sprint flipped to `done` and every merge in
+    its window (`b41d9de..e66b269`). The eleven planned keys above all have their merge. SEVEN
+    more keys were created and flipped to `done` mid-sprint, outside this block's `stories` and
+    waves: 16-44 (#297), 16-45 (#314), 16-61 (#319), 16-64 (#327), 16-65 (#341), 16-67 (#345)
+    and 16-68 (#342, merged 2026-12-16). 16-68 is the one drift found: its key is still
+    `review` because the merge commit named Story 16.67 before the renumber to 16.68, so
+    mark-story-done did not match it — flagged, not flipped by hand.
+
+    THE SIX ACTION ITEMS THIS SPRINT PLACED IN ITS WAVES ARE STILL `open` IN THE TRACKER,
+    although the stories that absorbed them merged: `epic-22-retro-item-3-correct-guest-visible-privacy-copy`,
+    `epic-23-retro-item-3-gate-merge-on-hardware-acs`, `epic-23-retro-item-6-fix-watch-deep-link-handler`,
+    `epic-23-retro-item-1-wear-round-barcode-module-width`, `epic-22-retro-item-7-android-pass-wave-a-screens`
+    and `epic-23-retro-item-2-record-apple-watch-accepted-risk`. Flagged at the close, not
+    flipped by hand.
+
+    CARRIED OUT OF THIS SPRINT (not `done`):
+      - 24-7-release-device-pass — `in-progress`, now the first story of Sprint 24.
+
+    OWED, `done` on the tracker: 29 open `action_items` and 1 `in-progress` (39 in total, 9
+    done). They were NOT placed in a next sprint: Sprint 24 is unstaged, so
+    `epic-23-retro-item-4` applies when its planning is committed.
+
+    NOT DONE AT CLOSE: the retrospective. `epic-24-retrospective` is still `optional` and
+    docs/sprint-artifacts holds no Epic 24 / Sprint 23 retro document.
+  retrospective: |
+    NOT RUN at close: `epic-24-retrospective` is still `optional` and there is no Sprint 23 /
+    Epic 24 retrospective document in docs/sprint-artifacts.
+
+# ============================================
+# CURRENT SPRINT
+# ============================================
+current_sprint:
+  # OPENED 2026-12-26 at the Sprint 23 -> 24 roll-over, per ifero: Sprint 24 is NOT YET PLANNED.
+  # Carried over from Sprint 23: 24-7-release-device-pass, the one story still open (in-progress
+  # since 2026-12-23). Everything else below is a candidate list for the planning.
+  number: 24
+  name: 'Sprint 24: not yet planned'
+  goal: 'Not chosen yet. 24-7 (the release gate) is carried over and already in progress; the rest is to be chosen at planning.'
+  status: proposed # UNSTAGED 2026-12-26: no epic or story chosen beyond the carried-over 24-7. Before committing it, apply `epic-23-retro-item-4`: every open `action_items` entry is either placed in this sprint's waves or re-parked with a written reason.
+  epics: [24]
+  stories:
+    - 24-7-release-device-pass
+  waves:
+    wave_1:
+      stories: [24-7]
+      note: 'CARRIED OVER from Sprint 23, in-progress since 2026-12-23, so first. The release gate: iOS is live on the App Store (id6759060240) and the Play closed test (12 testers, 14 consecutive days) started 2026-12-23, so production access cannot come before 2027-01-06. 24-7 fills the 21-7 AC8 table on one RC, runs the short Android TalkBack/keyboard pass, confirms the Apple Watch on the RC, and ends by publishing the v1.0.0 GitHub Release (store-upload.yml).'
+  notes: |
+    CANDIDATES for Sprint 24, in no committed order. Nothing below is committed beyond 24-7.
+      - 24-7-release-device-pass (CARRIED OVER, in-progress): the release gate, see wave_1.
+      - The retro backlog: 29 open `action_items` and 1 `in-progress` across Epics 9, 10, 16,
+        18, 22 and 23; several are chore-sized. The six that Sprint 23 placed in its waves are
+        still `open` in the tracker (see last_sprint.notes).
+      - The Wear OS complication story (Epic 10's item, DEC-E10-RETRO-002): its trigger fired
+        2026-09-08, and it is overdue.
+      - SDK 57 thread (16-18..16-21): four `backlog` keys with no story files, so they take
+        bmad-build's new-story route. The old objection (not beside a store rebrand) is gone.
+      - Epic 18 (share links): 18-2..18-8 and 18-10 are `backlog`; 18-1 and 18-9 are done, so
+        the custom-domain block is cleared. 18-3 (the share-page UX design) gates 18-4..18-8.
+      - Epic 14 (Household Collaboration): still gated on a bmad-ux pass for 14-5a (a 62-line
+        outline) before anything in it can be refined.
+      - Epic 6 social sign-in (6-12 Apple / 6-13 Google): classic-layout story files with no
+        frontmatter `status`; bmad-build stops on those until they are converted or re-planned
+        (6-15-migration-banner-polish is `drafted`).
+      - Epic 19 (folder sync): 19-1's spike gates 19-2..19-9, all `backlog`.
+      - The 2026-11-25 issue-audit backlog: 16-46..16-59 (triage follow-ups), 16-60 (the EAS
+        Update OTA publish lane) and 16-66 (iOS AX3 large text), all `backlog`. 16-68 is
+        `review` though its PR #342 merged (see last_sprint.notes).
+      - Epic 17 (Apple Wallet): 17-1 `backlog`, PARKED.
 
 development_status:
   # ============================================
