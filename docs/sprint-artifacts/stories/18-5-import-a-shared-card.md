@@ -2,7 +2,7 @@
 title: 'Import a shared card'
 type: 'feature'
 created: '2026-12-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -16,7 +16,7 @@ context:
 
 ## Intent
 
-**Problem:** A tapped share link must open the recipient's app on a pre-filled add-card screen so they only confirm. No import route exists, and the epic's `myloyaltycards://` URL is not the scheme `app.json` registers (see Open Questions).
+**Problem:** A tapped share link must open the recipient's app on a pre-filled add-card screen so they only confirm. No import route exists, and the epic's `myloyaltycards://` URL is not the scheme `app.json` registers (`cardi`, renamed in 21.1; the scheme is settled below).
 
 **Approach:** Add a thin `app/card/import.tsx` route re-exporting a screen in `features/add-card`, and `app/+native-intent.tsx` (`redirectSystemPath`) so both card URLs reach `/card/import?token=<token>` on cold start and warm launch. The preview decodes with `core/sharing` and shows name, brand logo, colour, barcode value and rendered barcode; "Add to my cards" saves through `useAddCard`; a duplicate barcode prompts; each decode failure has its own message.
 
@@ -25,6 +25,7 @@ context:
 **Decisions:**
 
 - Registered scheme is `cardi` (`app.json:8`); accept `cardi://card/import#<token>` and `https://cardiapp.eu/card/#<token>` (HTTPS inert until 18.10 verifies the domain).
+- **`cardi://card/import#<token>` is the only custom-scheme URL** (ifero, 2026-12-26): the epic's `myloyaltycards://card/import#<token>` is stale from before 21.1 renamed the scheme, and `myloyaltycards` is NOT registered as a second scheme.
 - `app/+native-intent.tsx` exports `redirectSystemPath` delegating to a pure feature helper; the token becomes the route's `token` query param. The route stays a thin re-export.
 - Duplicate means an existing card with the same `barcode` value (`getAllCards`); saved only on explicit confirmation.
 - `useAddCard` always generates a fresh UUID and current `createdAt`/`updatedAt`; payload v1 carries no sender IDs or dates.
@@ -58,10 +59,6 @@ context:
 | Cancel or save            | Back; or "Add to my cards"                                              | Cancel: no write, no dirty mark. Add: `useAddCard` creates the card and navigates home | Save failure shows the existing error banner |
 
 </frozen-after-approval>
-
-## Open Questions
-
-- **Import URL scheme** — the epic's 18.5 AC names `myloyaltycards://card/import#<token>` and says it works today, but `app.json:8` registers only `cardi` (Story 21.1 renamed it), so the epic's URL opens nothing: options: `cardi://card/import#<token>` (works today; matches the registered scheme; differs from the epic's literal URL) / register `myloyaltycards` as a second scheme in `app.json` (matches the epic's literal URL; needs a native rebuild and leaves an unused scheme).
 
 ## Code Map
 

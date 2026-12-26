@@ -2,7 +2,7 @@
 title: 'Share a card from the app'
 type: 'feature'
 created: '2026-12-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

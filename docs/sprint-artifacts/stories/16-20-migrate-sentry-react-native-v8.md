@@ -2,7 +2,7 @@
 title: 'Migrate @sentry/react-native v7 → v8'
 type: 'chore'
 created: '2026-12-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

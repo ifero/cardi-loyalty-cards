@@ -2,7 +2,7 @@
 title: 'Public share page renders the barcode'
 type: 'feature'
 created: '2026-12-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -27,6 +27,7 @@ context:
 - Author `docs/card/` prettier-clean; do not change `.prettierignore` (`.prettierignore:46` covers `docs/*.html`, not `docs/card/index.html`).
 - Vendor `bwip-js`'s browser build at `docs/card/bwip-js.min.js` matching `@bwip-js/react-native` 4.10.1, with its licence; mirror the six bcid mappings in `features/cards/components/BarcodeRenderer.tsx:67-74`.
 - Extend the deploy allow-list with the `card` tree (`site-deploy.yml`, its path filter, `test/site-allow-list.test.ts`, `docs/cicd.md`).
+- **"Open in myLoyaltyCards" fires `cardi://card/import#<token>`** (ifero, 2026-12-26): the epic's `myloyaltycards://card/import#<token>` is stale from before 21.1 renamed the scheme, and `myloyaltycards` is NOT registered as a second scheme.
 
 **Always:**
 
@@ -59,10 +60,6 @@ context:
 
 </frozen-after-approval>
 
-## Open Questions
-
-- **"Open in myLoyaltyCards" URL scheme** — the epic's 18.8 AC fires `myloyaltycards://card/import#<token>`, but `app.json:8` registers only `cardi` (Story 21.1 renamed it), so the epic's URL does nothing: options: fire `cardi://card/import#<token>` (opens the app today; differs from the epic's literal URL) / register `myloyaltycards` as a second scheme in `app.json` (keeps the epic's literal URL; needs a native rebuild).
-
 ## Code Map
 
 - `docs/index.html:2` -- `<html data-active-language="en">`; `:27-53` -- language toggle; `:84-104` -- store badges and asset paths; `:405-529` -- language script (`readStoredLanguage:437`, `writeStoredLanguage:445`, `setLanguage:453`, `detectInitialLanguage:492`).
@@ -78,7 +75,7 @@ context:
 
 **Execution:**
 
-- [ ] `docs/card/index.html`, `card.css`, `share-token.js`, `bwip-js.min.js` (new) -- client-side decode from `location.hash`, render name/colour/barcode for all six formats, open-in-app button (scheme per Open Question), store badges, bearer notice, EN/IT, light/dark, error states.
+- [ ] `docs/card/index.html`, `card.css`, `share-token.js`, `bwip-js.min.js` (new) -- client-side decode from `location.hash`, render name/colour/barcode for all six formats, open-in-app button firing `cardi://card/import#<token>`, store badges, bearer notice, EN/IT, light/dark, error states.
 - [ ] `.github/workflows/site-deploy.yml`, `test/site-allow-list.test.ts`, `docs/cicd.md` -- publish the `card` tree and its push path; update pins and allow-list table.
 - [ ] `test/share-page.test.ts` (new) -- run the plain-JS decoder against `test-fixtures/share-link-v1.json` and every failure class; assert no external/CDN references, EN/IT copy, and allow-listed references.
 

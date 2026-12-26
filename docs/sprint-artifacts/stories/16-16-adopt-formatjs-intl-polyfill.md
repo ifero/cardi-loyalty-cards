@@ -2,7 +2,7 @@
 title: 'Adopt the FormatJS Intl polyfill and enforce it via lint'
 type: 'chore'
 created: '2026-12-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -24,6 +24,7 @@ context:
 **Decisions:**
 
 - npm versions 2026-12-26: `@formatjs/intl-getcanonicallocales@4.0.2`, `intl-locale@5.6.1`, `intl-pluralrules@8.0.0`, `intl-relativetimeformat@13.0.7` (each exposes `./polyfill-force.js`; last two `./locale-data/*`). Entry: `app/_layout.tsx` (`package.json:4` main `expo-router/entry`; no `index.js`).
+- `core/utils/relative-time.ts` is NOT migrated (ifero, 2026-12-26): 16.15's hand-rolled implementation and its EN/IT copy stay; the optional migration to `Intl.RelativeTimeFormat` is dropped.
 
 **Always:**
 
@@ -33,7 +34,7 @@ context:
 
 **Never:**
 
-- Edit `core/utils/relative-time.ts` or user strings without an approved Open Question; add more polyfills/locales; bump Expo/React Native/React pins (16.18 owns SDK 58 deps).
+- Do NOT edit `core/utils/relative-time.ts` or user strings (ifero, 2026-12-26: keep 16.15's implementation and copy); add more polyfills/locales; bump Expo/React Native/React pins (16.18 owns SDK 58 deps).
 - Commit, push, or change `docs/sprint-artifacts/sprint-status.yaml` or any other tracker file: the orchestrator owns all three.
 
 ## I/O & Edge-Case Matrix
@@ -45,10 +46,6 @@ context:
 | Banned API     | Line uses `new Intl.ListFormat()`       | `yarn lint` fails with story-pointing message      | Lint error     |
 
 </frozen-after-approval>
-
-## Open Questions
-
-- MIGRATE_RELATIVE_TIME — options: KEEP_16_15 (no copy change; forward-only polyfill; epic default) / MIGRATE (`relative-time.ts` uses `Intl.RelativeTimeFormat`; EN copy changes e.g. `5 min ago` → `5 minutes ago`, `Just now`/`Never` need special-casing; explicit UX-copy sign-off required).
 
 ## Code Map
 

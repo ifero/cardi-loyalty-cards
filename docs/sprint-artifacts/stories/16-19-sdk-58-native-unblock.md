@@ -2,7 +2,7 @@
 title: 'SDK 58 native unblock — apple-targets v5, burnt, and watch connectivity'
 type: 'chore'
 created: '2026-12-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
