@@ -63,6 +63,10 @@
   "dependencies": {
     "@bacons/apple-targets": "^4.0.6",
     "@bwip-js/react-native": "^4.8.0",
+    "@formatjs/intl-getcanonicallocales": "4.0.2",
+    "@formatjs/intl-locale": "5.6.1",
+    "@formatjs/intl-pluralrules": "8.0.0",
+    "@formatjs/intl-relativetimeformat": "13.0.7",
     "@hookform/resolvers": "^5.2.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "11.5.2",
@@ -119,6 +123,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.6",
+    "@babel/plugin-transform-class-static-block": "^7.27.1",
     "@storybook/react-native-web-vite": "^10",
     "@testing-library/jest-native": "^5.4.3",
     "@testing-library/react-native": "^13.3.3",

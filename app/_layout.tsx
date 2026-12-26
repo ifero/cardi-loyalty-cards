@@ -1,3 +1,4 @@
+import '@/shared/i18n/intl-polyfill'; // First: Hermes ships a partial Intl (Story 16.16)
 import 'react-native-get-random-values'; // Must be imported before uuid
 import '@/shared/theme/unistyles'; // Registers Unistyles themes (StyleSheet.configure)
 import '@/shared/i18n';

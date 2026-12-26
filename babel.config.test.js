@@ -6,6 +6,11 @@ module.exports = function (api) {
   api.cache(true);
   return {
     presets: ['babel-preset-expo'],
-    plugins: ['react-native-reanimated/plugin']
+    plugins: [
+      // Story 16.16: the @formatjs Intl polyfills are shipped as modern ESM; Jest's preset does
+      // not lower static class blocks for them, so the polyfill import fails to parse without it.
+      '@babel/plugin-transform-class-static-block',
+      'react-native-reanimated/plugin'
+    ]
   };
 };

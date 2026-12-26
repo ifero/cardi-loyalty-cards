@@ -7,7 +7,7 @@ module.exports = {
   preset: 'react-native',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   transformIgnorePatterns: [
-    'node_modules/(?!(react-native|@react-native|react-native-unistyles|react-native-nitro-modules|react-native-edge-to-edge|expo|expo-asset|expo-constants|expo-file-system|expo-font|expo-linking|expo-sqlite|@expo|expo-modules-core|expo-haptics|expo-status-bar|burnt|zod|@hookform|react-hook-form|@react-native-picker)/)'
+    'node_modules/(?!(react-native|@react-native|react-native-unistyles|react-native-nitro-modules|react-native-edge-to-edge|expo|expo-asset|expo-constants|expo-file-system|expo-font|expo-linking|expo-sqlite|@expo|expo-modules-core|expo-haptics|expo-status-bar|burnt|zod|@hookform|react-hook-form|@react-native-picker|@formatjs)/)'
   ],
   // ORDER IS SIGNIFICANT. Jest applies only the FIRST pattern that matches a
   // request, so `\.svg$` MUST precede the `^@/` alias. With the alias first, an

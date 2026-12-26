@@ -1724,6 +1724,58 @@
     chalk "^4.1.0"
     js-yaml "^4.1.0"
 
+"@formatjs/bigdecimal@0.2.12":
+  version "0.2.12"
+  resolved "https://registry.yarnpkg.com/@formatjs/bigdecimal/-/bigdecimal-0.2.12.tgz#545ce5468010c40262c46a018154189c85fce19d"
+  integrity sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==
+
+"@formatjs/fast-memoize@3.1.8":
+  version "3.1.8"
+  resolved "https://registry.yarnpkg.com/@formatjs/fast-memoize/-/fast-memoize-3.1.8.tgz#1442251fe4107ba127904c22a815fae33a961c98"
+  integrity sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==
+
+"@formatjs/intl-getcanonicallocales@4.0.2":
+  version "4.0.2"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-getcanonicallocales/-/intl-getcanonicallocales-4.0.2.tgz#d7674b0d049518c69bf9bcdb7cdc1b316b1f9866"
+  integrity sha512-LtxSgwU52/3DyHke3OUQXFKuHrdtdnOzX6FDZagrLX7WQkUAKO+sSx9/Ovz/jxTX30a0XoVnl5yeSzinSOrQvw==
+
+"@formatjs/intl-locale@5.6.1":
+  version "5.6.1"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-locale/-/intl-locale-5.6.1.tgz#b683eca07559b12121374159ab30053803cacb53"
+  integrity sha512-9s48B/zCJ67t/kKJeoHbnfSyYgxorg92qGpIlCVx/aQUQuprN/tCP0439sLBFglZJqbg7NczWl//ID7msjy8nw==
+  dependencies:
+    "@formatjs/intl-getcanonicallocales" "4.0.2"
+    "@formatjs/intl-supportedvaluesof" "3.2.1"
+
+"@formatjs/intl-localematcher@0.10.4":
+  version "0.10.4"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-localematcher/-/intl-localematcher-0.10.4.tgz#994f05f4dc8a8ab0ab8fcca54c0052a52ee68383"
+  integrity sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A==
+  dependencies:
+    "@formatjs/fast-memoize" "3.1.8"
+
+"@formatjs/intl-pluralrules@8.0.0":
+  version "8.0.0"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-pluralrules/-/intl-pluralrules-8.0.0.tgz#d20d51fad3996d12003df4aee64a7101f12d6f71"
+  integrity sha512-RlFkoGCjgD3QNb9KaTAH2hkmUYBTUUBnqG3bgFrJwqocS4Pcu9RQoeQ+Yho2ZLIJZ+VI2YHz+GCalO9VYUZuYw==
+  dependencies:
+    "@formatjs/bigdecimal" "0.2.12"
+    "@formatjs/intl-localematcher" "0.10.4"
+
+"@formatjs/intl-relativetimeformat@13.0.7":
+  version "13.0.7"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-relativetimeformat/-/intl-relativetimeformat-13.0.7.tgz#026c1aa84d3a7bb6d74fbd0e3d02ec726a8f9c66"
+  integrity sha512-swWfUhZ+uTyqJ7I1B6bk/hQek98Ty3uxMabMDOW7wfL/SpCePj4a6XNsPJmVobzXXzX7vUy0GjmOojThVhy3/g==
+  dependencies:
+    "@formatjs/intl-localematcher" "0.10.4"
+
+"@formatjs/intl-supportedvaluesof@3.2.1":
+  version "3.2.1"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-supportedvaluesof/-/intl-supportedvaluesof-3.2.1.tgz#ab2fcba23b173ca8e1b2e3dccdd015a455654613"
+  integrity sha512-AhMFL0BToHRzpYYkBSySGHqT4d5k5R0VJCxUzO0Dx++oxesIPgcmLYkG+agjPwZtqhg7Ri7KXD1WlYIMvdwL5w==
+  dependencies:
+    "@formatjs/fast-memoize" "3.1.8"
+
 "@hookform/resolvers@^5.2.2":
   version "5.2.2"
   resolved "https://registry.yarnpkg.com/@hookform/resolvers/-/resolvers-5.2.2.tgz#5ac16cd89501ca31671e6e9f0f5c5d762a99aa12"
