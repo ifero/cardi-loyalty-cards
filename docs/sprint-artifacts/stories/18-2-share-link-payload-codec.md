@@ -2,7 +2,8 @@
 title: 'Share-link payload codec'
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '3e36bbd5178fc477b37655f7afc5837862c05745'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -58,10 +59,10 @@ context:
 
 **Execution:**
 
-- [ ] `core/sharing/crc32.ts`, `core/sharing/crc32.test.ts` -- plain-TS CRC-32, vector `"123456789"` → `cbf43926`, 8-hex. Rationale: no crypto dep.
-- [ ] `core/sharing/share-token.ts`, `core/sharing/share-token.test.ts` -- encode/decode, ordered JSON, base64url/UTF-8, all error branches, verbatim `f`/`i`, ignore unknown keys, corruption doc. Rationale: contract for 18.4/18.5/18.8.
-- [ ] `core/sharing/index.ts`, `test-fixtures/share-link-v1.json` -- exports + canonical pairs incl unknown brand/format; test asserts round-trip. Rationale: cross-platform fixture.
-- [ ] `npx jest core/sharing`, `yarn test:coverage` -- all branches, 80% gate.
+- [x] `core/sharing/crc32.ts`, `core/sharing/crc32.test.ts` -- plain-TS CRC-32, vector `"123456789"` → `cbf43926`, 8-hex. Rationale: no crypto dep.
+- [x] `core/sharing/share-token.ts`, `core/sharing/share-token.test.ts` -- encode/decode, ordered JSON, base64url/UTF-8, all error branches, verbatim `f`/`i`, ignore unknown keys, corruption doc. Rationale: contract for 18.4/18.5/18.8.
+- [x] `core/sharing/index.ts`, `test-fixtures/share-link-v1.json` -- exports + canonical pairs incl unknown brand/format; test asserts round-trip. Rationale: cross-platform fixture.
+- [x] `npx jest core/sharing`, `yarn test:coverage` -- all branches, 80% gate.
 
 **Acceptance Criteria:**
 
@@ -72,6 +73,14 @@ context:
 - Given the module, when inspected, then no React/crypto/compression/Node-only dependency exists, checksum is documented as corruption detection not tamper-proofing, and tests meet 80%.
 
 ## Implementation Notes
+
+- **New files:** `core/sharing/crc32.ts`, `core/sharing/share-token.ts`, `core/sharing/index.ts`, `core/sharing/crc32.test.ts`, `core/sharing/share-token.test.ts`, `test-fixtures/share-link-v1.json`. No new dependency, no React/Node-only import.
+- **Checksum:** CRC-32 IEEE via a 256-entry table computed at module load; `crc32('123456789')` === `0xcbf43926` (vector test).
+- **Token:** `base64url(UTF-8 JSON)` + `.` + 8 lowercase hex CRC-32 over the base64url part. Hand-written UTF-8 (with surrogates), base64url (RFC 4648 §5, no padding) and strict UTF-8 decode; JSON keys written in `v,n,b,f,i,c` order with `null` present.
+- **Failure mapping (never throws):** token without one `.` or a non-base64url payload → `malformed-base64`; bad/absent-format checksum → `checksum-mismatch`; `v !== 1` (with valid checksum) → `unsupported-version`; missing or wrong-typed `v`/`n`/`b`/`f`/`i`/`c` → `missing-field`; invalid UTF-8, non-JSON or non-object JSON → `malformed-base64`.
+- **Forward tolerance:** `f`/`i` are returned as plain strings; unknown top-level keys are dropped from the returned payload (never rejected).
+- **Fixture:** 5 canonical pairs (branded, null brand/colour, unknown brand `brand-future` + unknown format `PDF417`, accented name, 50-character name); the test asserts `encodeShareToken(payload) === token` and `decodeShareToken(token)` round-trips byte-for-byte.
+- **Evidence:** `npx jest core/sharing` → 2 suites, 14 tests pass; coverage of `core/sharing/*.ts` → 97.81 % stmts / 88.07 % branch / 100 % funcs / 98.24 % lines; `yarn typecheck`, `yarn lint`, `yarn format:check` exit 0.
 
 ## Spec Change Log
 

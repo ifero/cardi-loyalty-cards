@@ -1,0 +1,60 @@
+{
+  "$comment": "Canonical v1 share-link tokens (Story 18.2). Every platform must produce and accept these byte-for-byte: token = base64url(UTF-8 JSON with keys v,n,b,f,i,c present) + \".\" + 8 lowercase hex CRC-32 of the base64url part. Unknown brand (\"brand-future\") and unknown format (\"PDF417\") travel verbatim.",
+  "pairs": [
+    {
+      "payload": {
+        "v": 1,
+        "n": "Conad Card",
+        "b": "1234567890123",
+        "f": "EAN13",
+        "i": "conad",
+        "c": "green"
+      },
+      "token": "eyJ2IjoxLCJuIjoiQ29uYWQgQ2FyZCIsImIiOiIxMjM0NTY3ODkwMTIzIiwiZiI6IkVBTjEzIiwiaSI6ImNvbmFkIiwiYyI6ImdyZWVuIn0.da36345b"
+    },
+    {
+      "payload": {
+        "v": 1,
+        "n": "Bar Sport",
+        "b": "9876543210987",
+        "f": "CODE128",
+        "i": null,
+        "c": null
+      },
+      "token": "eyJ2IjoxLCJuIjoiQmFyIFNwb3J0IiwiYiI6Ijk4NzY1NDMyMTA5ODciLCJmIjoiQ09ERTEyOCIsImkiOm51bGwsImMiOm51bGx9.89c7d5d0"
+    },
+    {
+      "payload": {
+        "v": 1,
+        "n": "Future Card",
+        "b": "1234",
+        "f": "PDF417",
+        "i": "brand-future",
+        "c": "teal"
+      },
+      "token": "eyJ2IjoxLCJuIjoiRnV0dXJlIENhcmQiLCJiIjoiMTIzNCIsImYiOiJQREY0MTciLCJpIjoiYnJhbmQtZnV0dXJlIiwiYyI6InRlYWwifQ.872c2a47"
+    },
+    {
+      "payload": {
+        "v": 1,
+        "n": "Caffè Mercato",
+        "b": "12345678",
+        "f": "EAN8",
+        "i": "caffe-mercato",
+        "c": "red"
+      },
+      "token": "eyJ2IjoxLCJuIjoiQ2FmZsOoIE1lcmNhdG8iLCJiIjoiMTIzNDU2NzgiLCJmIjoiRUFOOCIsImkiOiJjYWZmZS1tZXJjYXRvIiwiYyI6InJlZCJ9.173c83e6"
+    },
+    {
+      "payload": {
+        "v": 1,
+        "n": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "b": "4006381333931",
+        "f": "EAN13",
+        "i": null,
+        "c": null
+      },
+      "token": "eyJ2IjoxLCJuIjoiQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUEiLCJiIjoiNDAwNjM4MTMzMzkzMSIsImYiOiJFQU4xMyIsImkiOm51bGwsImMiOm51bGx9.9f0099c8"
+    }
+  ]
+}
