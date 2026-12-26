@@ -1,131 +1,95 @@
-# Story 16.16: Adopt a Hermes-safe `Intl` polyfill (FormatJS) and enforce it via lint
+---
+title: 'Adopt the FormatJS Intl polyfill and enforce it via lint'
+type: 'chore'
+created: '2026-12-26'
+status: 'ready-for-dev'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/AGENTS.md'
+  - '{project-root}/docs/project-context.md'
+  - '{project-root}/docs/sprint-artifacts/stories/16-15-fix-relative-time-hermes-intl-crash.md'
+---
 
-Status: drafted
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
-Epic: 16 — Platform & Tech Debt
+## Intent
 
-## Story
+**Problem:** Hermes on iOS ships a partial `Intl`; 16.15 shipped a green Node/Jest build that crashed fatally on `Intl.RelativeTimeFormat`. SDK 58 makes Hermes v1 the default engine (16.18-16.21), so the safety net lands first.
 
-As a developer adding internationalised formatting (relative time, numbers, dates, plurals),
-I want `Intl` to be reliably available on every runtime the app ships to — including iOS Hermes —
-so that using a standard `Intl.*` API can never again ship a green build that crashes fatally in production (the Story 16.15 class), and future i18n work has a safe, standard formatting foundation instead of hand-rolled per-locale strings.
+**Approach:** Add the four FormatJS packages, load them in dependency order with `/polyfill-force` from one module imported first in `app/_layout.tsx`, ban other `Intl.*` APIs in lint, add runtime/lint-guard tests, verify Italian output on real iOS Hermes and record bundle-size delta. Leave `relative-time.ts` untouched.
 
-## Context
+## Boundaries & Constraints
 
-Follow-up from **Story 16.15** (Sprint 17 retro, 2026-07-20, action item D). 16.15 was a fatal production crash: `formatRelativeTime` built `new Intl.RelativeTimeFormat` unconditionally, but **Hermes on iOS ships only a limited `Intl` subset that omits `RelativeTimeFormat`** → `new undefined(...)` → `TypeError`. Node/Jest has full ICU, so CI was green while the release build crashed on boot (Sentry REACT-NATIVE-1 handled, -2 fatal). See `docs/sprint-artifacts/stories/16-15-fix-relative-time-hermes-intl-crash.md` for the ICU parity table and root cause.
+**Decisions:**
 
-16.15 fixed the immediate crash by **dropping `Intl` entirely** and hardcoding EN/IT relative-time strings (`core/utils/relative-time.ts`, verified byte-for-byte vs ICU). That stopped the bleeding but left a strategic gap: the app is bilingual EN/IT and growing, and **any future use of a standard `Intl` API carries the same crash risk**. Hardcoding strings per locale does not scale, and the next `Intl` consumer (i18next's Intl-based `format` interpolation, number/currency/date formatting) would repeat 16.15.
+- npm versions 2026-12-26: `@formatjs/intl-getcanonicallocales@4.0.2`, `intl-locale@5.6.1`, `intl-pluralrules@8.0.0`, `intl-relativetimeformat@13.0.7` (each exposes `./polyfill-force.js`; last two `./locale-data/*`). Entry: `app/_layout.tsx` (`package.json:4` main `expo-router/entry`; no `index.js`).
+- `core/utils/relative-time.ts` is NOT migrated (ifero, 2026-12-26): 16.15's hand-rolled implementation and its EN/IT copy stay; the optional migration to `Intl.RelativeTimeFormat` is dropped.
 
-At the retro, ifero decided to **invest in the FormatJS polyfill** as the go-forward foundation, rather than keep hand-rolling or keep a bare lint ban.
+**Always:**
 
-**Current runtime:** `expo ^55`, `react-native 0.83.6`, Hermes engine, New Arch. i18n via `i18next ^26` + `react-i18next ^17`, locale detection via `expo-localization`. `@formatjs/*` is **not** currently a dependency.
+- `/polyfill-force` imports in order: `getcanonicallocales`, `locale`, `pluralrules` + `locale-data/en` + `locale-data/it`, `relativetimeformat` + `locale-data/en` + `locale-data/it`; no world dataset/other locales. Polyfill import is line 1 of `app/_layout.tsx`, before `@/shared/i18n` (`:3`); guard test asserts `Intl.RelativeTimeFormat`/`Intl.PluralRules` defined and correct Italian output for `-5, 'minute'`.
+- `no-restricted-properties` fails `Intl` APIs outside the polyfill set (`ListFormat`, `DisplayNames`, `Segmenter`, `DurationFormat`, `NumberFormat`, `DateTimeFormat`, `Collator`, ...) pointing here; prove fail-then-pass.
+- Existing `relative-time` EN/IT tests stay green; no copy change; grep audit clean.
 
-## Architecture Decision — AD-16-16-01: FormatJS polyfills with `/polyfill-force`, loaded in dependency order at the earliest entry; enforced by lint
+**Never:**
 
-**Decision.** Install the FormatJS polyfill chain and import it, in dependency order, at the app's earliest JS entry — **before any module that constructs an `Intl` object runs**:
+- Do NOT edit `core/utils/relative-time.ts` or user strings (ifero, 2026-12-26: keep 16.15's implementation and copy); add more polyfills/locales; bump Expo/React Native/React pins (16.18 owns SDK 58 deps).
+- Commit, push, or change `docs/sprint-artifacts/sprint-status.yaml` or any other tracker file: the orchestrator owns all three.
 
-```
-@formatjs/intl-getcanonicallocales/polyfill-force
-@formatjs/intl-locale/polyfill-force
-@formatjs/intl-pluralrules/polyfill-force        + /locale-data/en + /locale-data/it
-@formatjs/intl-relativetimeformat/polyfill-force + /locale-data/en + /locale-data/it
-```
+## I/O & Edge-Case Matrix
 
-Place these in a dedicated module (recommend `shared/i18n/intl-polyfill.ts`) imported as the **first import** of the root entry (`app/_layout.tsx`, or earlier if a truer entry exists — see Open decisions), so load order is explicit and greppable.
+| Scenario       | Input / State                           | Expected Output / Behavior                         | Error Handling |
+| -------------- | --------------------------------------- | -------------------------------------------------- | -------------- |
+| Polyfill first | Real iOS Hermes boot; entry import runs | Italian `RelativeTimeFormat(-5, 'minute')` correct | No `TypeError` |
+| Import removed | Guard test without polyfill import      | CI fails: APIs undefined / Italian assertion fails | Test failure   |
+| Banned API     | Line uses `new Intl.ListFormat()`       | `yarn lint` fails with story-pointing message      | Lint error     |
 
-**Why `/polyfill-force` (the critical footgun).** Hermes advertises a _partial_ `Intl`. The default auto-detecting FormatJS entry sees "`Intl.RelativeTimeFormat` is missing but `Intl` exists" and may **no-op or partially install**, leaving Hermes' broken subset in place — you'd ship "with the polyfill" and still crash. `/polyfill-force` unconditionally overwrites, guaranteeing a consistent implementation across Node, Android Hermes, and iOS Hermes. This must be verified on a real iOS Hermes build, not just Jest.
+</frozen-after-approval>
 
-**Why dependency order matters.** `RelativeTimeFormat` depends on `PluralRules`, which depends on `Locale`/`getCanonicalLocales`. Importing out of order (or lazily, mid-boot) polyfills nothing useful.
+## Code Map
 
-**Locale data is per-locale weight.** Import only `en` + `it` data — never the full world dataset — to bound bundle growth. Record the measured size delta.
+- `app/_layout.tsx:1-3` -- root entry; add polyfill import line 1. `shared/i18n/index.ts:13,68` -- i18next init, loads after.
+- `shared/i18n/intl-polyfill.ts` (new) -- `/polyfill-force` chain + `en`/`it` data; `shared/i18n/intl-polyfill.test.ts` guard.
+- `core/utils/relative-time.ts:1-41` -- untouched; `core/utils/relative-time.test.ts` green.
+- `eslint.config.mjs:156-164` -- add rule; `test/typography-lint-guard.test.ts:1-13` ESLint-subprocess precedent; `jest.config.js:54-70` coverage.
 
-**Enforcement (supersedes the dropped interim ban).** Add a lint rule so the guarantee can't silently rot:
+## Tasks & Acceptance
 
-- **Forbid not-yet-polyfilled `Intl.*` APIs** (`Intl.ListFormat`, `Intl.DisplayNames`, `Intl.Segmenter`, `Intl.DurationFormat`, …) via `no-restricted-properties`, with a message pointing at this story: "not covered by the FormatJS polyfill set — add the polyfill + locale data here before using."
-- **Guard the polyfill import** with a startup test asserting `Intl.RelativeTimeFormat`/`Intl.PluralRules` are defined, so deleting the entry import fails CI rather than silently re-opening the crash.
+**Execution:**
 
-**Relative-time migration is OPTIONAL and NOT free (do not regress copy).** Migrating `core/utils/relative-time.ts` to `Intl.RelativeTimeFormat` would **change user-facing copy**: today it emits abbreviated English ("`5 min ago`") and custom edges ("`Just now`"/"`Never`"/"`Proprio adesso`"/"`Mai`"), none of which `Intl.RelativeTimeFormat` produces (it yields "`5 minutes ago`", and has no "just now"/"never"). So the migration is a **UX-copy decision**, not a refactor. Default: **leave 16.15's tested implementation as-is** and defer the migration to an explicit copy decision (Open decision #3). The polyfill infrastructure + lint guard stand on their own without it.
+- [ ] `package.json`, `yarn.lock` -- add the four `@formatjs` packages.
+- [ ] `shared/i18n/intl-polyfill.ts`, `shared/i18n/intl-polyfill.test.ts` -- ordered imports/data; guard asserts APIs and Italian output.
+- [ ] `app/_layout.tsx` -- import polyfill first. Rationale: before any `Intl` consumer.
+- [ ] `eslint.config.mjs`, `test/intl-polyfill-lint-guard.test.ts` -- ban other `Intl.*`; subprocess proves fail/pass.
+- [ ] Real iOS Hermes build -- verify Italian output, record bundle-size delta/method. Rationale: Jest-on-Node cannot prove Hermes.
+- [ ] `grep -rn 'Intl\.' app core shared features` plus `yarn lint`, `yarn typecheck`, `yarn format:check`, `yarn test:coverage`.
 
-## Acceptance Criteria
+**Acceptance Criteria:**
 
-1. The FormatJS polyfill chain (`intl-getcanonicallocales`, `intl-locale`, `intl-pluralrules`, `intl-relativetimeformat`) is installed and imported **in dependency order** via a single dedicated module loaded before any `Intl` consumer runs.
-2. Every polyfill import uses the **`/polyfill-force`** variant (not the auto-detecting entry), and `en` + `it` locale data are registered for `intl-pluralrules` and `intl-relativetimeformat`.
-3. On an **iOS Hermes** build, `new Intl.RelativeTimeFormat('it', { numeric: 'always' }).format(-5, 'minute')` returns the correct Italian string (verified on device/sim per the per-story validation habit — not only in Jest).
-4. Only `en` + `it` locale data are bundled (no world dataset); the measured bundle-size delta is recorded in the Change Log / Completion Notes.
-5. A lint rule (`no-restricted-properties` or equivalent) **fails** on any not-yet-polyfilled `Intl.*` API (e.g. `Intl.ListFormat`, `Intl.DisplayNames`, `Intl.Segmenter`) with a message pointing to this story. `yarn lint` fails on a deliberately-added offending line and passes once removed.
-6. A startup/guard test asserts the polyfilled APIs (`Intl.RelativeTimeFormat`, `Intl.PluralRules`) are defined at runtime, so removing the polyfill entry import fails CI.
-7. Existing behaviour is preserved: all current `relative-time` tests (EN + IT, 1-vs-N boundaries) stay green; no user-facing copy changes unless Open decision #3 explicitly approves the migration.
-8. `yarn lint` / `typecheck` / `test` / `test:coverage` pass from any checkout that has its own `node_modules` (a `.claude` worktree qualifies after `yarn install`); coverage maintained. A remaining-`Intl`-usage audit (grep) confirms no unguarded consumer is left outside the polyfill guarantee.
+- Given a real iOS Hermes build, when `new Intl.RelativeTimeFormat('it', { numeric: 'always' }).format(-5, 'minute')` runs, then it returns the correct Italian string and the bundle-size delta is recorded.
+- Given a file using a not-yet-polyfilled `Intl.*` API, when `yarn lint` runs, then it fails pointing to this story; removing the line passes.
+- Given the polyfill entry import is removed, when the guard test runs, then CI fails because the APIs are undefined.
+- Given existing `relative-time` EN/IT tests, when `yarn test` runs, then they stay green with no copy change unless the Open Question is approved.
+- Given all gates, when run, then they pass and the grep audit finds no unguarded `Intl` consumer.
 
-## Tasks / Subtasks
+## Implementation Notes
 
-- [ ] (AC 1,2) Add deps: `@formatjs/intl-getcanonicallocales`, `@formatjs/intl-locale`, `@formatjs/intl-pluralrules`, `@formatjs/intl-relativetimeformat`. Create `shared/i18n/intl-polyfill.ts` importing them in dependency order with `/polyfill-force` + `en`/`it` locale data.
-- [ ] (AC 1) Import `shared/i18n/intl-polyfill.ts` as the **first** import of the root entry (`app/_layout.tsx`); confirm whether an earlier true entry exists (Open decision #1) and place accordingly.
-- [ ] (AC 3,4) Build an iOS Hermes dev/RC build; verify Italian `RelativeTimeFormat` output on device/sim; record the bundle-size delta (with vs without locale data).
-- [ ] (AC 5) Add the `no-restricted-properties` lint rule for not-yet-polyfilled `Intl.*` APIs with a pointer message; prove it fails on an offending line and passes when removed.
-- [ ] (AC 6) Add a guard test asserting `Intl.RelativeTimeFormat`/`Intl.PluralRules` are defined (fails if the polyfill entry import is removed).
-- [ ] (AC 7,8) Run the remaining-`Intl`-usage audit (`grep -rn "Intl\\." app core shared features`); confirm every consumer is covered by the polyfill or the lint ban.
-- [ ] (AC 7,8) Run `yarn lint`/`typecheck`/`test`/`test:coverage` (any installed checkout; `--no-verify` stays forbidden).
-- [ ] (Open decision #3, if approved) Migrate `core/utils/relative-time.ts` to `Intl.RelativeTimeFormat` — only with an explicit copy sign-off, updating the tests to the new strings; otherwise leave 16.15's implementation untouched.
+## Spec Change Log
 
-## Dev Notes
+## Review Triage Log
 
-### References
+## Verification
 
-- `core/utils/relative-time.ts` — current hand-rolled EN/IT implementation (16.15 fix); the _optional_ migration target. Note the custom edges ("Just now"/"Never"/"Proprio adesso"/"Mai") and abbreviated EN ("min") that `Intl` does not reproduce.
-- `docs/sprint-artifacts/stories/16-15-fix-relative-time-hermes-intl-crash.md` — root cause, the ICU parity table (`numeric: 'always'`), and the "do not reintroduce `Intl.*` without a Hermes-availability check" guardrail this story operationalises.
-- `shared/i18n/index.ts` + `shared/i18n/locales/` — i18next setup and locale resolution (`getSystemLanguage`/`resolveLanguagePreference`); note i18next's own `format` interpolation can use `Intl` and would also benefit from the polyfill.
-- `app/_layout.tsx` — root entry; earliest user-code hook for the polyfill import (485 lines; confirm no import-time `Intl` use precedes it).
-- `package.json` — `expo ^55`, `react-native 0.83.6`, `i18next ^26`, `react-i18next ^17`, `expo-localization ~55`; `@formatjs/*` not yet present.
-- FormatJS RN/Hermes guidance — **confirm the current polyfill entry paths, `/polyfill-force` availability, and locale-data import syntax against the installed package versions (Context7 / package README) before wiring.** Versions drift.
-- Standing lesson (user memory): _verify Hermes support before using Node/stdlib APIs_ — Jest-on-Node green ≠ runtime-safe.
+**Commands:**
 
-### Coverage note
+- `yarn typecheck` -- expected: exit 0
+- `yarn lint` -- expected: exit 0
+- `yarn format:check` -- expected: exit 0
+- `yarn test` -- expected: all suites pass
+- `yarn test:coverage` -- expected: 80% gate passes
+- `npx jest shared/i18n/intl-polyfill.test.ts test/intl-polyfill-lint-guard.test.ts` -- expected: pass
 
-`shared/i18n/**` is inside `collectCoverageFrom` as of Story 16.13 (`shared/**` widened into the gate), so the new `intl-polyfill.ts` module and any guard logic there **are measured** — budget real tests. `app/_layout.tsx` remains outside coverage (`app/**` not measured), so the entry-import wiring itself won't move the number.
+**Manual checks (if no CLI):**
 
-### Test Plan
-
-- **Guard test:** after importing the polyfill entry, assert `typeof Intl.RelativeTimeFormat === 'function'` and `typeof Intl.PluralRules === 'function'`; assert Italian output for a known input.
-- **Lint test:** a fixture line using a banned `Intl.*` (e.g. `Intl.ListFormat`) fails `yarn lint`; removing it passes.
-- **Regression:** existing `relative-time` EN/IT tests unchanged and green (unless #3 approved).
-- **Device/Hermes:** manual iOS Hermes build smoke (AC3) — the only check that actually exercises the crash class; record the result on the story.
-
-### Regressions to preserve
-
-No user-facing copy change without explicit approval (#3); 16.15's crash fix stays effective; bundle growth bounded to `en`+`it`; no import-order regression (polyfill must remain first). Engine note: Android Hermes already has ICU, so this is primarily an iOS-Hermes safety net — do not assume an Android smoke covers AC3.
-
-### Project Structure Notes
-
-New dep + one new module (`shared/i18n/intl-polyfill.ts`) + one entry-import line + a lint-rule addition + tests. Part of the standing Epic 16 — Platform & Tech Debt bucket. NOT a Wear OS dependency (Android Hermes has ICU), so it can land in Sprint 18 or as a fast-follow independent of Epic 10.
-
-### Definition of Ready
-
-- [x] Root cause confirmed in code (file:line): iOS Hermes lacks `Intl.RelativeTimeFormat`; `relative-time.ts` currently avoids `Intl` entirely (16.15).
-- [x] AD drafted (AD-16-16-01): `/polyfill-force` chain in dependency order at earliest entry; lint-enforced; migration optional with copy caveat.
-- [x] Test strategy defined (guard test + lint fixture + device smoke; relative-time regression).
-- [x] Scope tight (1 dep group + 1 module + 1 import + lint rule + tests; migration explicitly optional).
-- [ ] Open decisions confirmed by ifero (below).
-
-### Open decisions (recommended defaults applied)
-
-1. **Earliest entry point** — baked in: first import of `app/_layout.tsx`. Confirm whether a truer pre-`_layout` entry exists (custom `index`/metro entry) that any import-time `Intl` use could precede.
-2. **Polyfill breadth now** — baked in: `getcanonicallocales`+`locale`+`pluralrules`+`relativetimeformat` (what unblocks relative time and most i18next formatting). Defer `numberformat`/`datetimeformat` until a consumer needs them (add via the same pattern; keep them under the lint ban until then).
-3. **Migrate `relative-time.ts`?** — baked in: **NO / defer.** Migrating changes EN copy ("min"→"minutes") and drops "Just now"/"Never" unless special-cased. Needs a UX-copy sign-off (Sally/ifero). Recommend keeping 16.15's tested strings and treating the polyfill as forward-only.
-4. **Lint mechanism** — baked in: `no-restricted-properties` banning not-yet-polyfilled `Intl.*` APIs (+ guard test for the import). Alternative: a stricter `no-restricted-syntax` selector on `NewExpression` — only if a member-access ban proves too coarse.
-
-## Dev Agent Record
-
-### Agent Model Used
-
-### Debug Log References
-
-### Completion Notes List
-
-### File List
-
-### Change Log
-
-| Date       | Change                                                                                                                                                                                                                    | Author       |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 2026-07-20 | Drafted from Sprint 17 retro action D (AD-16-16-01): FormatJS `/polyfill-force` chain + lint enforcement; relative-time migration scoped optional with a UX-copy caveat. Awaiting ifero's open decisions → ready-for-dev. | Amelia (Dev) |
+- Real iOS Hermes build: Italian output and bundle-size delta recorded.

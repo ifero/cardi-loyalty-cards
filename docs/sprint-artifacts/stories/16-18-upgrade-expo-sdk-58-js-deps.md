@@ -1,0 +1,104 @@
+---
+title: 'Upgrade to Expo SDK 58 — JS dependencies and Jest preset'
+type: 'chore'
+created: '2026-12-26'
+status: 'ready-for-dev'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/AGENTS.md'
+  - '{project-root}/docs/project-context.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** The app is on Expo SDK 55 (`expo ^55.0.19`, `react-native 0.83.6`, `react 19.2.0`) while the current stable is SDK 58 (released 2026-10-15: React Native 0.88.2, React 19.3, iOS 27 scene lifecycle). The thread was scoped in July 2026 for SDK 57 and retargeted to SDK 58 at the Sprint 24 planning; SDK 59 is beta until early 2027. The JS half has to land first and on its own, so the native work (16.19, 16.20, 16.21) starts from a green JavaScript baseline instead of debugging both halves at once.
+
+**Approach:** Move every dependency to SDK 58's own pins with `npx expo install expo@latest --fix`, then set by hand what that tool does not own: the Reanimated/worklets pair, the Jest preset, `StyleSheet.absoluteFill`, `newArchEnabled`, the explicit `@expo/vector-icons` dependency and the dropped `react-native-screens` exclusion. Record the test count before and after.
+
+## Boundaries & Constraints
+
+**Decisions:**
+
+- **Target SDK 58** (Sprint 24 planning, 2026-12-26), not 57 and not 59.
+- **Reanimated 4.7.1 + worklets 0.13.3, verified as a pair on 2026-12-26** against the published packages: `react-native-reanimated@4.7.1` declares `react-native: "0.86 - 0.88"` and `react-native-worklets: "0.13.x"`, and its `scripts/validate-react-native-version.js` accepts RN 0.88.x via `compatibility.json` (`fabric.4.7.x` lists 0.86, 0.87, 0.88). `react-native-worklets@0.13.3` declares `react-native: "0.86 - 0.88"` and its own compatibility file lists 0.86/0.87/0.88. The same check rejects the current pair: 4.2.1 + 0.7.4 do not support RN 0.88 and fail the build (Reanimated's podspec raises; worklets' Gradle check fails in preBuild).
+- **`@expo/vector-icons` becomes an explicit dependency** (`^15.0.2`): `expo` no longer depends on it and 11 files import it. Migrating those imports is out of scope.
+- **`expo.install.exclude` for `react-native-screens` is dropped:** Expo's SDK 58 pin is `~4.31.0`, above the 4.25.0 fix for the DecorView crash that 24.4 kept off-pin. `react-native-screens` follows Expo's pin again.
+- **The Jest preset moves to `@react-native/jest-preset`** (RN 0.85+ moved it out of `react-native/jest-preset`), pinned to `0.88.2` to match the React Native version.
+
+**Always:**
+
+- The pins come from `expo@58.1.5`'s bundled native modules: `expo ^58.1.5`, `react`/`react-dom` 19.3.0, `react-native` 0.88.2, `expo-*` at `~58.x`, `react-native-gesture-handler ~3.3.0`, `react-native-safe-area-context ~5.11.1`, `@react-native-community/netinfo 12.0.1`, `@shopify/flash-list ~2.3.2`, `react-native-svg 15.16.0`, `lottie-react-native ~7.5.0`, `jest-expo ~58.0.18`, `react-native-web ~0.21.4`, `@types/react` at the range React Native 0.88 declares (`^19.1.1`).
+- **Unchanged on purpose:** `@react-native-async-storage/async-storage` 2.2.0 (not 3.x), `@react-native-picker/picker` 2.11.4 (Expo's pin), `react-native-edge-to-edge ^1.8.1` (a `react-native-unistyles@3` peer), `react-native-unistyles ^3`.
+- `StyleSheet.absoluteFillObject` → `StyleSheet.absoluteFill` at every site (today `features/cards/components/CardDetailHeader.tsx:243,247`, `features/add-card/components/ScannerOverlay.tsx:840`, and the expectation in `features/cards/components/BarcodeFlash.test.tsx:972`); `absoluteFillObject` was removed in RN 0.85.
+- `newArchEnabled` is removed from `app.json` (now the default).
+- Re-audit `transformIgnorePatterns` in `jest.config.js`: it lists neither `react-native-reanimated` nor `react-native-worklets` today.
+- All gates green from a checkout with its own `node_modules`; the test count is recorded before and after (236 suites / 4992 tests on 2026-12-26).
+
+**Never:**
+
+- Migrate `@expo/vector-icons` imports to `@react-native-vector-icons/*`.
+- Touch the native blockers (16.19) or Sentry (16.20): separate stories.
+- Commit, push, or change `docs/sprint-artifacts/sprint-status.yaml` or any other tracker file: the orchestrator owns all three.
+
+## I/O & Edge-Case Matrix
+
+| Scenario                             | Input / State                                        | Expected Output / Behavior                               | Error Handling                                                     |
+| ------------------------------------ | ---------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| Reanimated pin check                 | RN 0.88.2 + `react-native-reanimated@4.7.1`          | `validate-react-native-version.js 0.88.2` exits 0        | Exit 1 names the incompatibility; move to the 0.13.x worklets pair |
+| Worklets pin check                   | RN 0.88.2 + `react-native-worklets@0.13.3`           | its validation script exits 0                            | Same message; do not widen the range by hand                       |
+| Skewed pair                          | reanimated 4.7.1 with worklets 0.7.4 (or 4.2.1 kept) | Build fails (podspec raise; GradleException in preBuild) | Install the pair together                                          |
+| `expo install --fix` regresses a pin | any package drifted off Expo's pin                   | `npx expo-doctor` reports the mismatch                   | Re-pin from bundledNativeModules; record any deliberate deviation  |
+| Old `absoluteFillObject` left        | one reference remains                                | `yarn typecheck` fails                                   | Replace with `absoluteFill`                                        |
+| Old Jest preset                      | `preset: 'react-native'` on RN 0.88                  | Jest cannot find the preset                              | Use `@react-native/jest-preset` 0.88.2                             |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `package.json` -- the pins; `expo.install.exclude` holds `["react-native-screens"]` today; `react-native-reanimated 4.2.1`, `react-native-worklets 0.7.4`, `react-native-screens ~4.25.2`, `jest-expo ~55.0.16`.
+- `jest.config.js:8` -- `preset: 'react-native'`; `:9-11` `transformIgnorePatterns` (no reanimated/worklets entry today); `:51-57` `transform`.
+- `babel.config.js:16` and `babel.config.test.js:9` -- `react-native-reanimated/plugin` stays last; in 4.7.1 it re-exports `react-native-worklets/plugin`, so the config is unchanged.
+- `app.json` -- `newArchEnabled: true` (top-level); the `expo-build-properties` plugin (ios `deploymentTarget 18.0`, android `compileSdkVersion 36`/`targetSdkVersion 36`).
+- `features/cards/components/CardDetailHeader.tsx:243,247`, `features/add-card/components/ScannerOverlay.tsx:840`, `features/cards/components/BarcodeFlash.test.tsx:972` -- the `absoluteFillObject` sites.
+- `app/_layout.tsx` -- imports `@expo/vector-icons` at the top (representative of the 11 importers).
+
+## Tasks & Acceptance
+
+**Execution:**
+
+- [ ] `package.json` -- apply `npx expo install expo@latest --fix` and then the hand pins above (reanimated 4.7.1, worklets 0.13.3, screens ~4.31.0, gesture-handler ~3.3.0, safe-area-context ~5.11.1, netinfo 12.0.1, flash-list ~2.3.2, svg 15.16.0, lottie ~7.5.0, jest-expo ~58.0.18, react/react-dom 19.3.0, react-native 0.88.2, @expo/vector-icons ^15.0.2, devDependency `@react-native/jest-preset 0.88.2`); drop `expo.install.exclude`.
+- [ ] `jest.config.js` -- `preset: '@react-native/jest-preset'`; add `react-native-reanimated` and `react-native-worklets` to `transformIgnorePatterns` if the suite needs it -- rationale: the preset move and the transform audit are in the acceptance criteria.
+- [ ] `app.json` -- remove `newArchEnabled` -- it is the default.
+- [ ] `features/cards/components/CardDetailHeader.tsx`, `features/add-card/components/ScannerOverlay.tsx`, `features/cards/components/BarcodeFlash.test.tsx` -- `absoluteFillObject` to `absoluteFill`.
+- [ ] `yarn.lock` -- refresh -- lockfile must match the pins.
+- [ ] run `npx expo-doctor` and record its output (the `expo.install.exclude` removal and `@expo/vector-icons` should clear).
+
+**Acceptance Criteria:**
+
+- Given the pinned `package.json`, when `yarn install` runs on a fresh checkout, then the Reanimated and worklets validation scripts both exit 0 against React Native 0.88.2.
+- Given the upgraded dependencies, when `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test` and `yarn test:coverage` run, then all pass and the test count is recorded against the 236 suites / 4992 tests baseline.
+- Given the new preset, when `yarn test` runs, then Jest starts on `@react-native/jest-preset` 0.88.2.
+- Given `app.json`, when `npx expo config --type public` runs, then `newArchEnabled` is absent and the build properties plugin is still present.
+- Given `npx expo-doctor`, when it checks the project, then no pin mismatch is reported.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+
+- `node node_modules/react-native-reanimated/scripts/validate-react-native-version.js 0.88.2` -- expected: exit 0
+- `node node_modules/react-native-worklets/scripts/validate-react-native-version.js 0.88.2` -- expected: exit 0
+- `npx expo-doctor` -- expected: no dependency mismatch
+- `yarn typecheck` -- expected: exit 0
+- `yarn lint` -- expected: exit 0
+- `yarn format:check` -- expected: exit 0
+- `yarn test` -- expected: all suites pass; count recorded
+- `yarn test:coverage` -- expected: thresholds hold
