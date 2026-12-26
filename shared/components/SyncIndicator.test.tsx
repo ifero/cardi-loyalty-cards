@@ -120,6 +120,10 @@ describe('SyncIndicator (dark mode)', () => {
 
     const container = screen.getByTestId('sync-indicator');
     const innerView = container.children[0];
-    expect(StyleSheet.flatten(innerView.props.style).backgroundColor).toBe('#2C2C2E');
+    const innerStyle =
+      innerView && typeof innerView !== 'string'
+        ? StyleSheet.flatten(innerView.props.style as never)
+        : null;
+    expect(innerStyle?.backgroundColor).toBe('#2C2C2E');
   });
 });

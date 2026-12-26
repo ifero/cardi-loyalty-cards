@@ -165,7 +165,7 @@ const liveStyle = (updater: () => Record<string, unknown>) => {
   return style;
 };
 
-const flat = (element: { props: { style: unknown } }) =>
+const flat = (element: { props: { style?: unknown } }) =>
   StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
 
 /** The content layer as it is drawn now: its opacity and its slide. */
@@ -206,8 +206,10 @@ const recordPan = () => {
  * a press here runs them as Android does — the last registered first, until one takes it — and
  * reports whether one did. One that did not would leave the press to expo-router, which pops.
  */
+type BackEvent = { type: string; timeStamp: number };
+
 const recordBack = () => {
-  const listeners: Array<() => boolean | null | undefined> = [];
+  const listeners: Array<(event: BackEvent) => boolean | undefined> = [];
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_eventName, listener) => {
     listeners.push(listener);
     return {
@@ -216,7 +218,8 @@ const recordBack = () => {
       }
     };
   });
-  const press = () => [...listeners].reverse().some((listener) => listener() === true);
+  const backEvent: BackEvent = { type: 'hardwareBackPress', timeStamp: 0 };
+  const press = () => [...listeners].reverse().some((listener) => listener(backEvent) === true);
   return { listeners, press };
 };
 
@@ -969,7 +972,7 @@ describe('BarcodeFlash', () => {
 
       expect(close.props.accessibilityHint).toBe('Tap anywhere to close');
       expect(close.props.testID).toBe('barcode-flash-close');
-      expect(flat(close)).toMatchObject(StyleSheet.absoluteFillObject);
+      expect(flat(close)).toMatchObject(StyleSheet.absoluteFill);
       // It wraps none of the content, so it hides none of it.
       for (const testID of ['barcode-flash-name', 'barcode-flash-code', 'barcode-flash-number']) {
         expect(within(close).queryByTestId(testID)).toBeNull();

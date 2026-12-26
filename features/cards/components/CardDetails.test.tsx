@@ -148,7 +148,7 @@ const renderDetails = (
     </StoryDecorator>
   );
 
-const flat = (element: { props: { style: unknown } }) =>
+const flat = (element: { props: { style?: unknown } }) =>
   StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
 
 /** A host node of `screen.toJSON()`: what the screen draws, without the components around it. */

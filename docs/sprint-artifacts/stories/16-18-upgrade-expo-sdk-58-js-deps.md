@@ -2,7 +2,8 @@
 title: 'Upgrade to Expo SDK 58 — JS dependencies and Jest preset'
 type: 'chore'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '1ec9e3417db4e4cbf3741bba395a9c4331caea9a'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -69,12 +70,12 @@ context:
 
 **Execution:**
 
-- [ ] `package.json` -- apply `npx expo install expo@latest --fix` and then the hand pins above (reanimated 4.7.1, worklets 0.13.3, screens ~4.31.0, gesture-handler ~3.3.0, safe-area-context ~5.11.1, netinfo 12.0.1, flash-list ~2.3.2, svg 15.16.0, lottie ~7.5.0, jest-expo ~58.0.18, react/react-dom 19.3.0, react-native 0.88.2, @expo/vector-icons ^15.0.2, devDependency `@react-native/jest-preset 0.88.2`); drop `expo.install.exclude`.
-- [ ] `jest.config.js` -- `preset: '@react-native/jest-preset'`; add `react-native-reanimated` and `react-native-worklets` to `transformIgnorePatterns` if the suite needs it -- rationale: the preset move and the transform audit are in the acceptance criteria.
-- [ ] `app.json` -- remove `newArchEnabled` -- it is the default.
-- [ ] `features/cards/components/CardDetailHeader.tsx`, `features/add-card/components/ScannerOverlay.tsx`, `features/cards/components/BarcodeFlash.test.tsx` -- `absoluteFillObject` to `absoluteFill`.
-- [ ] `yarn.lock` -- refresh -- lockfile must match the pins.
-- [ ] run `npx expo-doctor` and record its output (the `expo.install.exclude` removal and `@expo/vector-icons` should clear).
+- [x] `package.json` -- apply `npx expo install expo@latest --fix` and then the hand pins above (reanimated 4.7.1, worklets 0.13.3, screens ~4.31.0, gesture-handler ~3.3.0, safe-area-context ~5.11.1, netinfo 12.0.1, flash-list ~2.3.2, svg 15.16.0, lottie ~7.5.0, jest-expo ~58.0.18, react/react-dom 19.3.0, react-native 0.88.2, @expo/vector-icons ^15.0.2, devDependency `@react-native/jest-preset 0.88.2`); drop `expo.install.exclude`.
+- [x] `jest.config.js` -- `preset: '@react-native/jest-preset'`; add `react-native-reanimated` and `react-native-worklets` to `transformIgnorePatterns` if the suite needs it -- rationale: the preset move and the transform audit are in the acceptance criteria.
+- [x] `app.json` -- remove `newArchEnabled` -- it is the default.
+- [x] `features/cards/components/CardDetailHeader.tsx`, `features/add-card/components/ScannerOverlay.tsx`, `features/cards/components/BarcodeFlash.test.tsx` -- `absoluteFillObject` to `absoluteFill`.
+- [x] `yarn.lock` -- refresh -- lockfile must match the pins.
+- [x] run `npx expo-doctor` and record its output (the `expo.install.exclude` removal and `@expo/vector-icons` should clear).
 
 **Acceptance Criteria:**
 
@@ -85,6 +86,20 @@ context:
 - Given `npx expo-doctor`, when it checks the project, then no pin mismatch is reported.
 
 ## Implementation Notes
+
+- **Pins applied (all via yarn; `npx expo install expo@latest --fix` exits with `spawn yarnpkg ENOENT` in this environment, so the exact list `npx expo install --check` printed was installed by hand):** `expo ^58.1.5`, `react`/`react-dom` 19.3.0, `react-native` 0.88.2, `react-native-reanimated` 4.7.1, `react-native-worklets` 0.13.3, `react-native-screens ~4.31.0` (exclusion dropped), `react-native-gesture-handler ~3.3.0`, `react-native-safe-area-context ~5.11.1`, `@react-native-community/netinfo 12.0.1`, `@shopify/flash-list ~2.3.2`, `react-native-svg 15.16.0`, `lottie-react-native ~7.5.0`, `jest-expo ~58.0.18`, `@expo/vector-icons ^15.0.2`, all `expo-*` at their SDK 58 pins; devDeps `@react-native/jest-preset 0.88.2`, `jest ~30.5.2`, `typescript ~6.0.3`, `@types/jest 30.0.0`, `@types/react ~19.3.0`, `@babel/core ^7.29.7`, `react-test-renderer 19.3.0` (RNTL's peer check requires it to equal react). `expo.install.exclude` removed.
+- **`app.json`:** `newArchEnabled` removed; `ios.minimumOsVersion` also removed (SDK 58's config schema no longer allows it; `expo-build-properties` already pins `ios.deploymentTarget 18.0`). `npx expo config --type public` shows `deploymentTarget: '18.0'` and no `newArchEnabled`.
+- **Babel:** reanimated 4.7's plugin is `react-native-worklets/plugin` (the old path is a shim) — updated in `babel.config.js`, `babel.config.test.js` and `.storybook/main.ts`.
+- **Jest:** preset `@react-native/jest-preset`; `testEnvironment: 'jsdom'` removed (the preset's `jest/setup.js` defines `window` on the global, which throws `Cannot redefine property: window` under jsdom — the preset's own `react-native-env` is used); `moduleNameMapper` gains `^react-native/unstable-internals-do-not-use$` because `expo-asset` imports that exports-only subpath and the preset's generic `^react-native($|/.*)` mapper rewrites it to a non-existent file.
+- **`jest.setup.js`:** minimal `globalThis.expo` stub (`EventEmitter`, `NativeModule`, `SharedObject`, `SharedRef`, `modules.ExpoAsset.downloadAsync`) — SDK 58's `expo-modules-core` reads it at import time and the RN preset never installs it (the native runtime does); suites importing `expo-status-bar` hit `expo`'s `Expo.fx` → `expo-asset`.
+- **TypeScript 6.0.3:** `tsconfig.json` gains `ignoreDeprecations: "6.0"` (the `baseUrl` deprecation is an error in TS 6) and `types: ["jest", "node"]` (TS 6 no longer auto-includes every `@types` package). Type fix-ups for RN 0.88's new ref types: `TextInput` → `TextInputInstance` (auth screens, `PasswordInput`, `TextField`, `SearchBar`, `CardSetupScreen`), `ScrollView` → `ScrollViewInstance` (`FormScreen`), `BackHandler` handlers now take a `HardwareBackPressEvent` (tests use a local `{ type, timeStamp }` type — the type is not exported from `react-native`), RNTL helper params `{ props: { style?: unknown } }`, `StyleSheet.flatten(... as never)` in tests, `css.d.ts` for the Storybook `*.css` import.
+- **Test adaptations (behaviour-neutral):** `test/landing-store-badges.test.ts` builds its DOM with `jsdom`'s `JSDOM` instead of the jsdom test environment (same 3 assertions); `app.config.test.ts` expects `sanitizedName('Cardì') === 'Cardi'` (`@expo/config-plugins` 58 keeps the base letter — the old `Card` trap is gone upstream); the CardForm Story 22.6 test wraps each `fireEvent.changeText` in `await act(async () => …)` because React 19.3 defers react-hook-form's async resolver update outside `fireEvent`'s act.
+- **expo-camera 58 reworded its Android mount-error message:** `Camera component could not be rendered` is gone; the new one is `Camera could not be started, it may be unavailable or in use by another app: <exception>`. Updated together (the `verify-native-strings` gate now passes with 4 strings): `classifyMountError` in `ScannerOverlay.tsx` (the `in-use` prefix, checked before the generic `Camera could not be started`), its test case, and `scripts/verify-native-strings.mjs`.
+- **Storybook (Chromatic):** react-native-svg 15.16's web build imports `@react-native/assets-registry/registry`, a package React Native 0.88 no longer ships — `.storybook/main.ts` aliases it to `.storybook/mocks/assets-registry.ts` (`getAssetByID` → `undefined`, the unregistered-asset answer); `yarn build-storybook` passes locally.
+- **watchOS tests workflow:** Jest 30 removed `--testPathPattern` for `--testPathPatterns` — `.github/workflows/watchos-tests.yml` updated (the watch tests themselves are macOS-only; locally the `generate-catalogue` suite needs `xcrun swift`).
+- **Test count:** baseline 236 suites / 4992 tests → **238 suites / 4996 tests**, all green (`yarn test`, 147s); `yarn test:coverage` thresholds hold (97.57 % stmts / 93.06 % branches / 93.49 % funcs / 97.91 % lines); `yarn typecheck`, `yarn lint`, `yarn format:check` exit 0; reanimated and worklets validation scripts against RN 0.88.2 exit 0.
+- **`npx expo-doctor`:** 18/20 — the dependency-pin check passes; the two remaining warnings (`chromatic`/`storybook` script names collide with `node_modules/.bin`, and React Native Directory metadata for `react-native-edge-to-edge`, `wear-data-layer`, `react-native-image-code-scanner`) are pre-existing (also reported against `main` on SDK 55) and are not pin mismatches.
+- **Not run here:** native builds (Xcode/Android) — 16.19/16.20/16.21 own the native half.
 
 ## Spec Change Log
 

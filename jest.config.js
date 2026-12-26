@@ -4,7 +4,7 @@
  */
 
 module.exports = {
-  preset: 'react-native',
+  preset: '@react-native/jest-preset',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   transformIgnorePatterns: [
     'node_modules/(?!(react-native|@react-native|react-native-unistyles|react-native-nitro-modules|react-native-edge-to-edge|expo|expo-asset|expo-constants|expo-file-system|expo-font|expo-linking|expo-sqlite|@expo|expo-modules-core|expo-haptics|expo-status-bar|burnt|zod|@hookform|react-hook-form|@react-native-picker|@formatjs)/)'
@@ -29,7 +29,12 @@ module.exports = {
     // cannot parse untransformed; this points it at the CommonJS build of the same
     // icon, published alongside, so tests render the real icon.
     '^lucide-react-native/icons/(.*)$':
-      '<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js'
+      '<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
+    // Expo SDK 58's expo-asset (via expo-status-bar) imports this exports-only subpath of
+    // react-native; the preset's generic `^react-native($|/.*)` mapper rewrites it to a file
+    // path that does not exist. Our entries are consulted before the preset's.
+    '^react-native/unstable-internals-do-not-use$':
+      '<rootDir>/node_modules/react-native/src/unstable-internals-do-not-use.js'
   },
   testMatch: ['**/*.test.[jt]s?(x)'],
   // Nested Claude Code worktrees (.claude/worktrees/*) are full repo copies. Left
@@ -71,7 +76,7 @@ module.exports = {
     }
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
-  testEnvironment: 'jsdom',
+
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': ['babel-jest', { configFile: './babel.config.test.js' }]
   }

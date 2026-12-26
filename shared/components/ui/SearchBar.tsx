@@ -18,7 +18,7 @@ import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View, Pressable, StyleSheet } from 'react-native';
+import { TextInput, View, Pressable, StyleSheet, type TextInputInstance } from 'react-native';
 
 import { useTheme } from '@/shared/theme';
 import { SPACING, TOUCH_TARGET } from '@/shared/theme/spacing';
@@ -63,7 +63,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 }) => {
   const { theme } = useTheme();
   const { t } = useTranslation();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [isFocused, setIsFocused] = useState(false);
   const hasValue = value.length > 0;
 

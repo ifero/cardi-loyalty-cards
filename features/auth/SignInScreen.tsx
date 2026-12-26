@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, StyleSheet, type TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, type TextInputInstance, View } from 'react-native';
 
 import { isValidEmail } from '@/core/auth/validation';
 
@@ -29,8 +29,8 @@ const SignInScreen = () => {
   const onBack = useStackBack();
 
   const formRef = useRef<FormScreenHandle>(null);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

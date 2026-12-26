@@ -5,6 +5,33 @@
 
 // Built-in matchers are automatically available in @testing-library/react-native v12.4+
 
+// Expo SDK 58's expo-modules-core reads `globalThis.expo.*` at import time. The RN jest preset
+// never installs the expo global (the native runtime does), so suites that import expo-status-bar
+// or expo-asset through expo-modules-core need a minimal stub before those modules load.
+if (typeof globalThis.expo === 'undefined') {
+  class ExpoEventEmitter {
+    addListener() {
+      return { remove() {} };
+    }
+    removeAllListeners() {}
+    emit() {}
+  }
+  class ExpoNativeModule {}
+  class ExpoSharedObject {}
+  class ExpoSharedRef extends ExpoSharedObject {}
+  globalThis.expo = {
+    EventEmitter: ExpoEventEmitter,
+    NativeModule: ExpoNativeModule,
+    SharedObject: ExpoSharedObject,
+    SharedRef: ExpoSharedRef,
+    modules: {
+      // expo-asset's ExpoAsset.js calls requireNativeModule('ExpoAsset') at import time
+      // (it is pulled in by `expo`'s Expo.fx through expo-status-bar in these suites).
+      ExpoAsset: { downloadAsync: async () => '' }
+    }
+  };
+}
+
 // Polyfill for TransformStream (required by expo)
 if (typeof global.TransformStream === 'undefined') {
   global.TransformStream = class TransformStream {};

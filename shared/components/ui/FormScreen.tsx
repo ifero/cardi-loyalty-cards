@@ -15,6 +15,7 @@ import {
   type NativeSyntheticEvent,
   Platform,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
   useWindowDimensions
@@ -212,7 +213,7 @@ type FieldFrame = { y: number; height: number };
  * still shows whole; and a field taller than the body shows its top, flush, where the label and the
  * input are.
  */
-const useFocusedFieldInView = (scrollRef: React.RefObject<ScrollView | null>) => {
+const useFocusedFieldInView = (scrollRef: React.RefObject<ScrollViewInstance | null>) => {
   const scrollY = useRef(0);
   const viewportHeight = useRef(0);
   const fieldsY = useRef(0);
@@ -382,7 +383,7 @@ export const FormScreen = ({
 }: FormScreenProps) => {
   const { theme } = useTheme();
   const { t } = useTranslation();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const isAndroidKeyboardShown = useIsAndroidKeyboardShown();
   const focusedField = useFocusedFieldInView(scrollRef);
   const { bringFieldIntoView, stopFollowing, hasFocusedField } = focusedField;
