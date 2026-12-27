@@ -116,7 +116,7 @@ describe('resolveAppName', () => {
     expect(resolveAppName('Cardì').normalize('NFC')).toBe('Cardì');
   });
 
-  it('decomposes the name so Expo folds the accent instead of deleting the letter', () => {
+  it('decomposes the name to the pinned runtime shape; SDK 58 folds the accent either way', () => {
     expect(sanitizedName(resolveAppName('Cardì'))).toBe('Cardi');
   });
 

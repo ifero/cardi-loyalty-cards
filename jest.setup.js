@@ -45,7 +45,7 @@ if (typeof global.clearImmediate === 'undefined') {
   global.clearImmediate = (id) => clearTimeout(id);
 }
 
-// Mock crypto.randomUUID (not available in jsdom)
+// Mock crypto.randomUUID (not available in the Jest environment)
 // Set on both global and globalThis for compatibility
 const mockUUID = '123e4567-e89b-12d3-a456-426614174000';
 
@@ -125,7 +125,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 // matches `expo-splash-screen/`). And even once transformed, its
 // `import { isRunningInExpoGo } from 'expo'` drags in expo's side-effect chain
 // (expo-asset → expo-modules-core EventEmitter), which does not survive this
-// jsdom environment. On device every export no-ops safely when the native module
+// React Native Jest environment. On device every export no-ops safely when the native module
 // is absent, so a no-op mock is faithful to real off-device behaviour.
 //
 // Suites that need to ASSERT on these calls (e.g. the splash strand guards in
