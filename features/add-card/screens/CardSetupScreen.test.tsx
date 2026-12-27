@@ -302,9 +302,9 @@ describe('CardSetupScreen', () => {
      * It used to map a hard-coded `'#1A73E8'` placeholder (a copy of the retired
      * CARD_COLORS.blue) and therefore always yielded `'blue'`; it now names
      * DEFAULT_CARD_COLOR. The path is abnormal — catalogue mode with no resolvable
-     * brand also produces a card with an empty name — but it is reachable, and a
-     * behaviour change with no test is a behaviour change nobody will notice
-     * reverting.
+     * brand saves the shared name when one was passed (Story 18.6) and an empty name
+     * otherwise — but it is reachable, and a behaviour change with no test is a
+     * behaviour change nobody will notice reverting.
      */
     it('falls back to the default accent when catalogue mode has no resolvable brand', async () => {
       mockUseLocalSearchParams.mockReturnValue({
@@ -326,12 +326,12 @@ describe('CardSetupScreen', () => {
     // Story 18.6 — a brand the bundled catalogue does not know saves verbatim, with the name
     // the link carried, instead of an empty name and a dropped ID.
     it('saves an unknown brandId verbatim with the shared name fallback', async () => {
+      // No brandColor: the brand memo stays undefined, so this exercises the new
+      // `?? params.brandName` fallback (with a brandColor the old code already passed).
       mockUseLocalSearchParams.mockReturnValue({
         mode: 'catalogue',
         brandId: 'future-brand',
         brandName: 'Bottega',
-        brandColor: '#0C843C',
-        brandLogo: '',
         barcode: '1234567890',
         barcodeFormat: 'EAN13'
       });

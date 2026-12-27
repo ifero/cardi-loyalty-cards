@@ -171,9 +171,9 @@ export const CardSetupScreen: React.FC = () => {
     // ⚠️ This is a BEHAVIOUR CHANGE, not only a rename: that branch used to yield
     // `'blue'` (the placeholder mapped to the single blue bucket) and now yields
     // DEFAULT_CARD_COLOR. It is reachable but abnormal — catalogue mode with no
-    // resolvable brand, which already produces a card with an empty name — and the
-    // new value is the more honest one: an unresolvable colour is exactly what
-    // DEFAULT_CARD_COLOR means.
+    // resolvable brand, which saves the shared name when one was passed and an empty
+    // name otherwise — and the new value is the more honest one: an unresolvable colour
+    // is exactly what DEFAULT_CARD_COLOR means.
     const catalogueColor = brand ? mapHexToCardColor(brand.color) : DEFAULT_CARD_COLOR;
     const cardColor = mode === 'catalogue' ? catalogueColor : color;
 

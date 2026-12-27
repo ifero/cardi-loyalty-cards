@@ -23,7 +23,8 @@ describe('useBrandLogo', () => {
   });
 
   // Story 18.6 — a catalogue OTA update that gains the brand is the whole 'auto-upgrade':
-  // the stored id is untouched and the hook resolves the new entry on the next render.
+  // the stored id is untouched and the hook resolves the new entry on the next mount after
+  // the catalogue bundle updates (it memoises on the id, so a live mutation does not re-render).
   it('resolves an unknown brand once a catalogue update carries it', () => {
     const before = renderHook(() => useBrandLogo('future-brand'));
     expect(before.result.current).toBeUndefined();
