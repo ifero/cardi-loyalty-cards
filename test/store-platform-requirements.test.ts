@@ -192,9 +192,9 @@ describe('Android SDK levels', () => {
     (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
   ) as [string, { android?: Record<string, number> }] | undefined;
 
-  it('pins the phone app to compile and target API 36 (Play, 2026)', () => {
+  it('targets API 36 (Play, 2026) and compiles against 37 (RN 0.88.2)', () => {
     expect(buildProperties?.[1].android).toMatchObject({
-      compileSdkVersion: 36,
+      compileSdkVersion: 37,
       targetSdkVersion: 36
     });
   });

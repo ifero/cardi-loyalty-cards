@@ -564,6 +564,19 @@ Note:
 - There is no dedicated `watch_beta` or `watch_upload_release` lane in the current Fastfile.
 - The watch companion is signed and built inside the iOS `beta` and `upload_release` lanes.
 
+## Hermes (JS engine)
+
+Expo SDK 58 builds React Native with Hermes v1 by default, and the release builds use it
+(Story 16.21). The `Intl` APIs the app relies on come from the FormatJS polyfill imported
+first in `app/_layout.tsx` (Story 16.16), so nothing in `app.json` sets an engine flag.
+
+**Documented rollback lever (unused):** to go back to the previous Hermes, set
+`expo-build-properties` `useHermesV1: false` for iOS and Android together with
+`buildReactNativeFromSource: true` (React Native must be built from source for the
+older engine), and pin `"resolutions": { "hermes-compiler": "0.15.0" }` in `package.json`.
+`expo-build-properties/build/pluginConfig.js:614-631` reads the flag and throws if either
+the legacy `hermes-compiler` resolution or `buildReactNativeFromSource` is missing.
+
 ## Provisioning & match
 
 fastlane match behavior:
