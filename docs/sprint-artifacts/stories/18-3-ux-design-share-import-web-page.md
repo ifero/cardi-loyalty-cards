@@ -85,6 +85,8 @@ context:
 
 ## Spec Change Log
 
+- 2026-12-27 — ifero review of the design (PR #365): no two actions; a single Share action that shares the URL alone, no message text or prefix. Design doc updated (sections 0, 1, 2.1–2.3, 3, 4, 5, 6, 7): one `ActionRow` ("Share card"), `Share.share({ url })` on iOS / `Share.share({ message: url })` on Android, no "Copy link" row, `shareMessage`/`copyAction` removed from the copy deck. Approval still pending after the change.
+
 ## Review Triage Log
 
 ## Verification

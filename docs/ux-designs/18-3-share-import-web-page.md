@@ -9,13 +9,13 @@
 
 ## 0. The five answers, up front
 
-| Epic 18.3 question                                     | Answer                                                                                                                                                                               | Section |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Where does the share action live on card detail?       | A new **Share** section directly under the card's _Number / Color / Added_ surface and above **Manage**, with two `ActionRow`s: **Share card** and **Copy link**                     | 2.1     |
-| How is the bearer-link warning worded and placed?      | Always-visible footnote under the Share section (not only inside the share sheet): **"Anyone with the link can see and use this card number. Share it only with people you trust."** | 2.1, 5  |
-| What does an unknown brand look like in the preview?   | Generic fallback: **initials monogram on the shared colour** (same shape as the custom-card virtual logo) plus the card name — never a brand logo                                    | 2.5     |
-| What does an unknown barcode format look like?         | No bars: **a large selectable number** + hint **"Update the app to display this code"**                                                                                              | 2.6     |
-| What does the web page show when the token is corrupt? | The same page shell with a friendly **error card**: title, one-sentence explanation, a link back to `cardiapp.eu` — never a blank page or console error                              | 2.8     |
+| Epic 18.3 question                                     | Answer                                                                                                                                                                                | Section  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Where does the share action live on card detail?       | A new **Share** section directly under the card's _Number / Color / Added_ surface and above **Manage**, with one `ActionRow`: **Share card** — the share sheet carries the URL alone | 2.1, 2.2 |
+| How is the bearer-link warning worded and placed?      | Always-visible footnote under the Share section (not only inside the share sheet): **"Anyone with the link can see and use this card number. Share it only with people you trust."**  | 2.1, 5   |
+| What does an unknown brand look like in the preview?   | Generic fallback: **initials monogram on the shared colour** (same shape as the custom-card virtual logo) plus the card name — never a brand logo                                     | 2.5      |
+| What does an unknown barcode format look like?         | No bars: **a large selectable number** + hint **"Update the app to display this code"**                                                                                               | 2.6      |
+| What does the web page show when the token is corrupt? | The same page shell with a friendly **error card**: title, one-sentence explanation, a link back to `cardiapp.eu` — never a blank page or console error                               | 2.8      |
 
 ---
 
@@ -25,7 +25,7 @@ Cardì exists so a loyalty card is always in your pocket. Sharing is the moment 
 
 Three surfaces carry that moment, and each is **Operate** (a task to finish), not marketing:
 
-1. **On my card (app, 18.4)** — "share this with someone". One section, two rows, one warning. No wizard.
+1. **On my card (app, 18.4)** — "share this with someone". One section, one row, one warning. No wizard.
 2. **Receiving a card (app, 18.5)** — "someone sent me theirs; do I want it?". A preview that looks like a card, one button, and honest errors.
 3. **Someone without the app (web, 18.8)** — "I just need the barcode at the till". The barcode is the hero, with a calm way into the app.
 
@@ -37,7 +37,7 @@ The design adds nothing new to the visual language: Ink & Beam tokens, `shared/c
 
 ### 2.1 Share entry point on card detail (18.4)
 
-**Decision: a new `Share` section under the details surface, above `Manage`, with two plain `ActionRow`s, and a permanent footnote.**
+**Decision: a new `Share` section under the details surface, above `Manage`, with one plain `ActionRow` — Share card — and a permanent footnote. Sharing sends the URL alone: no message text, no prefix.**
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -53,7 +53,6 @@ The design adds nothing new to the visual language: Ink & Beam tokens, `shared/c
 │  Share                                       │  ← SectionHeader (new)
 │  ┌───────────────────────────────────────┐  │
 │  │  ⤴  Share card                    ›   │  │  ← ActionRow plain, new
-│  │  ⧉  Copy link                     ›   │  │  ← ActionRow plain, new
 │  └───────────────────────────────────────┘  │
 │  Anyone with the link can see and use this  │  ← footnote, TYPOGRAPHY.captionMd
 │  card number. Share it only with people you  │     theme.textSecondary
@@ -68,38 +67,37 @@ The design adds nothing new to the visual language: Ink & Beam tokens, `shared/c
 ```
 
 - **Why here.** Reading order on card detail is: _what card is it → its number → what can I do with it → manage it_. Sharing is something you do **with** the card, like copying the number; it is not management. It sits where the thumb arrives after the barcode, and it is visible without scrolling past _Delete card_.
-- **Why two rows, not a button.** The house pattern for secondary actions on detail screens is `Surface` + `ActionRow variant="plain"` (the Manage section). A filled primary button would compete with the barcode card, which is the screen's real primary action. Rows also inherit `ActionRow`'s large-text stacking and 44 pt targets for free.
-- **Why the warning is permanent.** A warning shown only _after_ the user chooses "Share card" arrives too late — the sheet is already one tap from sending. A `captionMd` footnote under the rows is read every time the section is seen, costs one line, and is what makes the bearer nature of the link honest. It is **not** repeated in the share-sheet message (the recipient sees it on the web page, 2.7).
+- **Why one row, not two actions.** A single Share action opens the OS share sheet, which already offers copy (iOS "Copy" and Android "Copy to clipboard" live in every share sheet): a second in-app "Copy link" row would duplicate that and split one job across two controls. The house pattern for secondary actions on detail screens is `Surface` + `ActionRow variant="plain"` (the Manage section). A filled primary button would compete with the barcode card, which is the screen's real primary action. Rows also inherit `ActionRow`'s large-text stacking and 44 pt targets for free.
+- **Why the warning is permanent.** A warning shown only _after_ the user chooses "Share card" arrives too late — the sheet is already one tap from sending. A `captionMd` footnote under the row is read every time the section is seen, costs one line, and is what makes the bearer nature of the link honest. It is **not** part of the shared text (the recipient sees it on the web page, 2.9).
 
 **Rejected alternatives:**
 
 - _Header icon (next to the favourite star):_ icon-only, undiscoverable for a feature used rarely, and the header already has the star as its one control.
 - _Inside Manage:_ sharing is not a management action and would sit beside the destructive Delete row.
 - _A single "Share" primary button under the barcode:_ steals the barcode card's primacy and adds a filled button to a screen that deliberately has none.
+- _A second "Copy link" row:_ duplicates the share sheet's own copy item (removed at review, 2026-12-27).
 
 **Row behaviour:**
 
-| Row            | Tap                                                                                                               | Feedback                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Share card** | `Share.share({ message: "{{name}} — Cardì", url: "https://cardiapp.eu/card/#<token>" })` — the native share sheet | The sheet is the feedback; nothing else changes on screen. Dismissing does nothing.                                     |
-| **Copy link**  | `expo-clipboard.setStringAsync(url)`                                                                              | Existing toast `cards.details.copiedToClipboard` ("Copied to clipboard ✓" / "Copiato negli appunti ✓") + success haptic |
+| Row            | Tap                                                                       | Feedback                                                                            |
+| -------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Share card** | `Share.share(...)` — the native share sheet, carrying the URL alone (2.2) | The sheet is the feedback; nothing else changes on screen. Dismissing does nothing. |
 
-- The URL is built by `core/sharing` (18.2); it is the **Same URL** for both rows: `https://cardiapp.eu/card/#<token>`.
-- Icons: `share-2` for Share card, `copy` for Copy link (lucide per-icon imports, 24 pt, 1.5 stroke, `theme.textSecondary` — as `ActionRow`'s chevron).
-- Both rows are enabled for every card, including custom cards (`brandId: null`).
+- The URL is built by `core/sharing` (18.2): `https://cardiapp.eu/card/#<token>`.
+- Icon: `share-2` (lucide per-icon import, 24 pt, 1.5 stroke, `theme.textSecondary` — as `ActionRow`'s chevron).
+- The row is enabled for every card, including custom cards (`brandId: null`).
 
-### 2.2 Share sheet message
+### 2.2 What is shared: the URL alone
 
-**Decision: a one-line message naming the card and the app, and the URL as the `url` field.**
+**Decision: the share sheet receives only `https://cardiapp.eu/card/#<token>` — no message text, no prefix, no title, no "sent with Cardì".**
 
-- `message`: EN `"{{name}} — Cardì"` · IT `"{{name}} — Cardì"` (the app name is the same in both languages; no sentence to translate).
-- `url`: `https://cardiapp.eu/card/#<token>`.
+- iOS: `Share.share({ url })` — the `url` field is the whole payload.
+- Android: `Share.share({ message: url })` — RN's Android share carries `message` only, and that message is the same URL string, nothing else.
+- The bearer warning is not part of the shared text: the recipient reads it on the web page (2.9).
 
-No marketing sentence, no "sent with Cardì" footer, no bearer warning in the message — the message is written by the user's share sheet for someone they chose, and the web page carries the notice.
+### 2.3 Copying
 
-### 2.3 Copy link confirmation
-
-Uses the existing toast component (`@/shared/toast`, `showToast`) and the existing string `cards.details.copiedToClipboard` — so the confirmation is identical to copying a card number and needs no new copy. A failed clipboard write shows the existing `copyFailedTitle` / `copyFailedMessage` alert (unchanged).
+There is no separate Copy link action (removed at review, 2026-12-27): the share sheet's own copy item is the copy path and puts the same URL on the clipboard.
 
 ### 2.4 Import preview screen (`/card/import?token=…`, 18.5)
 
@@ -302,8 +300,7 @@ Uses the existing toast component (`@/shared/toast`, `showToast`) and the existi
 
 | Surface        | State             | What the user sees                                                         |
 | -------------- | ----------------- | -------------------------------------------------------------------------- |
-| Card detail    | default           | Share section with 2 rows + footnote (2.1)                                 |
-| Card detail    | copied            | toast `Copied to clipboard ✓` / `Copiato negli appunti ✓`                  |
+| Card detail    | default           | Share section with one row + footnote (2.1)                                |
 | Import preview | valid token       | preview card + `Add to my cards` + `Cancel` (2.4)                          |
 | Import preview | duplicate barcode | BottomSheet prompt (2.7)                                                   |
 | Import preview | unknown brand     | monogram fallback + name (2.5)                                             |
@@ -324,7 +321,7 @@ Uses the existing toast component (`@/shared/toast`, `showToast`) and the existi
 - Colours: `theme.background`, `theme.surface`, `theme.textPrimary`, `theme.textSecondary`, `theme.border`, `theme.primary`; card shared colour via the existing `CARD_COLORS` mapping (the five frozen keys — `cards.colors.*` labels).
 - Typography: `TYPOGRAPHY.headlineSm` (preview card name, error title), `TYPOGRAPHY.bodyMd` / `bodyMdStrong`, `TYPOGRAPHY.captionMd` (footnote, hints), `TYPOGRAPHY.monoCode` (barcode value), `TYPOGRAPHY.monoCodeLg` (unknown-format number), `TYPOGRAPHY.sheetTitle` (duplicate sheet).
 - Spacing: `SPACING.*`; touch targets `TOUCH_TARGET`.
-- Components: `SectionHeader`, `Surface`, `ActionRow` (plain), `PrimaryActionFooter`, `Button` (secondary/text), `BottomSheet`, `ScreenHeader`, `BarcodeRenderer`, `BrandLogo` + the custom-card fallback (virtual logo), `showToast`; icons `share-2`, `copy`, `alert-triangle` (per-icon lucide imports).
+- Components: `SectionHeader`, `Surface`, `ActionRow` (plain), `PrimaryActionFooter`, `Button` (secondary/text), `BottomSheet`, `ScreenHeader`, `BarcodeRenderer`, `BrandLogo` + the custom-card fallback (virtual logo), `showToast`; icons `share-2`, `alert-triangle` (per-icon lucide imports).
 
 **Web (`docs/style.css` variables — no new palette):**
 
@@ -342,11 +339,7 @@ Uses the existing toast component (`@/shared/toast`, `showToast`) and the existi
 | --------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `sectionTitle`  | Share                                                                                       | Condividi                                                                                                        |
 | `shareAction`   | Share card                                                                                  | Condividi tessera                                                                                                |
-| `copyAction`    | Copy link                                                                                   | Copia link                                                                                                       |
 | `bearerWarning` | Anyone with the link can see and use this card number. Share it only with people you trust. | Chiunque abbia il link può vedere e usare questo numero di tessera. Condividilo solo con persone di cui ti fidi. |
-| `shareMessage`  | {{name}} — Cardì                                                                            | {{name}} — Cardì                                                                                                 |
-
-(reuses `cards.details.copiedToClipboard`, `copyFailedTitle`, `copyFailedMessage`)
 
 **App — `cards.import.*` (18.5):**
 
@@ -388,7 +381,7 @@ Uses the existing toast component (`@/shared/toast`, `showToast`) and the existi
 
 ## 6. Accessibility
 
-- **App:** both Share rows are `ActionRow` (44 pt target, label + chevron, VoiceOver reads "Share card, button"); the footnote is body text in the reading order right after the rows; the warning's `accessibilityLabel` is the same sentence. The barcode keeps its existing `BarcodeRenderer` accessibility label; the preview's card name is a `header` role. The unknown-format number is `selectable` and announced with the hint.
+- **App:** the Share row is an `ActionRow` (44 pt target, label + chevron, VoiceOver reads "Share card, button"); the footnote is body text in the reading order right after it; the warning's `accessibilityLabel` is the same sentence. The barcode keeps its existing `BarcodeRenderer` accessibility label; the preview's card name is a `header` role. The unknown-format number is `selectable` and announced with the hint.
 - **Web:** landmarks (`header`, `main`, `footer`), one `<h1>` (card name), the language toggle is a `<button>` with `aria-pressed`, the error card has `role="alert"`, the barcode `<img>` carries a text alternative with name and format, the number is `<code>` with `user-select: all`. Keyboard order: language toggle → Open in Cardì → store badges → footer link.
 - **Contrast:** the barcode is black on white (21:1); the notice is `--color-text-muted` on `--color-surface` (≥ 4.5:1 in both palettes); never colour alone — the unknown states are words, not hues.
 - **Text sizes:** everything reflows at large text; `ActionRow` already stacks its value under the label at accessibility sizes.
@@ -397,7 +390,7 @@ Uses the existing toast component (`@/shared/toast`, `showToast`) and the existi
 
 ## 7. Handoff notes (for 18.4, 18.5, 18.8)
 
-- 18.4 builds the Share section exactly as 2.1, with the copy keys in section 5 and the URL from `core/sharing` (18.2).
+- 18.4 builds the Share section exactly as 2.1–2.2 (one Share row, the URL alone), with the copy keys in section 5 and the URL from `core/sharing` (18.2).
 - 18.5 builds the preview screen, the duplicate sheet and the four error states per 2.4–2.8, and wires `cardi://card/import#<token>` **and** `https://cardiapp.eu/card/#<token>` to `/card/import?token=…`.
 - 18.8 builds `docs/card/` per 2.9 from the same five answers; the web page never shows brand logos and never sends the token anywhere.
 - No design decision in this document requires a new component; every one reuses `shared/components/ui/` or `docs/style.css`.
