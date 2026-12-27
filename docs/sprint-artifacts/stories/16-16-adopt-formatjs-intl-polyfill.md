@@ -85,6 +85,7 @@ context:
 - **Grep audit:** `grep -rn 'Intl\.' app core shared features` finds only the comment in `shared/i18n/intl-polyfill.ts` — no code consumer.
 - **Gates run:** `yarn typecheck`, `yarn lint`, `yarn format:check` all exit 0; `yarn test` and `yarn test:coverage` → 238 suites / 4996 tests pass (was 236 / 4992; +2 suites, +4 tests), coverage thresholds hold.
 - **Pending (not runnable on this host):** the real iOS Hermes build — output for `-5, 'minute'` and the bundle-size delta. Needs a Mac/device run before merge; Jest-on-Node cannot prove Hermes.
+- **Review loops (bmad-build custom):** device check skipped (the polyfill has no runnable app surface on this Linux host; the Hermes build is the pending check above). **Code review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** (fresh context-free reviewer on the diff; polyfill imports, ESLint guard, guard tests, Node proof all verified). **QA review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — every I/O-matrix row and AC mapped to a named passing test (polyfill-first runtime and layout guard tests, lint-guard test over all eight banned names, relative-time 13/13, grep audit clean); the iOS Hermes string and bundle-size delta stay pending on a Mac as recorded above. Both loops converged.
 
 ## Spec Change Log
 
