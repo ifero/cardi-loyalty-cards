@@ -160,7 +160,9 @@ export const CardSetupScreen: React.FC = () => {
       }
     }
 
-    const name = mode === 'catalogue' ? (brand?.name ?? '') : storeName.trim();
+    // Catalogue mode's shared name is the fallback: a brand the bundled catalogue does not
+    // know (Story 18.6) still saves, with the ID verbatim and the name its link carried.
+    const name = mode === 'catalogue' ? (brand?.name ?? params.brandName ?? '') : storeName.trim();
     // `#1A73E8` stood here until Story 21.2a: a hard-coded copy of the retired
     // CARD_COLORS.blue, used only as a placeholder to map when a catalogue card
     // somehow has no brand. Mapping a placeholder hex to find a key is a detour —
@@ -180,12 +182,25 @@ export const CardSetupScreen: React.FC = () => {
       barcode: cardNumber.trim(),
       barcodeFormat,
       color: cardColor,
-      brandId: brand?.id
+      // Catalogue mode persists the ID the link carried even when the catalogue cannot resolve
+      // it (Story 18.6; `useAddCard` stores `?? null`); custom cards have no brand.
+      brandId: mode === 'catalogue' ? params.brandId : undefined
     });
 
     // Pop entire add-card stack and go home
     // The useAddCard hook already navigates to '/'
-  }, [mode, storeName, cardNumber, color, barcodeFormat, brand, addCard, validateStoreName]);
+  }, [
+    mode,
+    storeName,
+    cardNumber,
+    color,
+    barcodeFormat,
+    brand,
+    addCard,
+    validateStoreName,
+    params.brandName,
+    params.brandId
+  ]);
 
   const handleBack = useCallback(() => {
     router.back();

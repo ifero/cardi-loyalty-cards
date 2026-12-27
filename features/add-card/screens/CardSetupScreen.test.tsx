@@ -322,6 +322,47 @@ describe('CardSetupScreen', () => {
         );
       });
     });
+
+    // Story 18.6 — a brand the bundled catalogue does not know saves verbatim, with the name
+    // the link carried, instead of an empty name and a dropped ID.
+    it('saves an unknown brandId verbatim with the shared name fallback', async () => {
+      mockUseLocalSearchParams.mockReturnValue({
+        mode: 'catalogue',
+        brandId: 'future-brand',
+        brandName: 'Bottega',
+        brandColor: '#0C843C',
+        brandLogo: '',
+        barcode: '1234567890',
+        barcodeFormat: 'EAN13'
+      });
+
+      renderSetup();
+      fireEvent.press(screen.getByTestId('done-button'));
+
+      await waitFor(() => {
+        expect(mockAddCard).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'Bottega', brandId: 'future-brand' })
+        );
+      });
+    });
+
+    it('keeps the brandId verbatim even when no shared name came with it', async () => {
+      mockUseLocalSearchParams.mockReturnValue({
+        mode: 'catalogue',
+        brandId: 'future-brand',
+        barcode: '1234567890',
+        barcodeFormat: 'EAN13'
+      });
+
+      renderSetup();
+      fireEvent.press(screen.getByTestId('done-button'));
+
+      await waitFor(() => {
+        expect(mockAddCard).toHaveBeenCalledWith(
+          expect.objectContaining({ name: '', brandId: 'future-brand' })
+        );
+      });
+    });
   });
 
   describe('custom mode', () => {
@@ -503,7 +544,9 @@ describe('CardSetupScreen', () => {
             name: 'My Gym',
             color: 'blue',
             barcodeFormat: 'CODE128',
-            barcode: ''
+            barcode: '',
+            // Story 18.6: custom cards never carry a brandId (useAddCard stores ?? null).
+            brandId: undefined
           })
         );
       });

@@ -446,6 +446,27 @@ describe('watch-connectivity wrapper', () => {
       expect(payload).not.toHaveProperty('lastUsedAt');
     });
 
+    // Story 18.6 — the watch payload carries an unknown brandId verbatim; the watch app
+    // shows its generic tile, and nothing here rewrites it.
+    test('forwards an unknown brandId verbatim in the watch payload', async () => {
+      const updateApplicationContext = jest.fn();
+      let mod: any = null;
+      jest.isolateModules(() => {
+        jest.doMock(
+          'react-native-watch-connectivity',
+          () => ({ updateApplicationContext, watchEvents: makeEvents() }),
+          { virtual: true }
+        );
+        mod = require('./watch-connectivity');
+      });
+
+      await expect(
+        mod.pushCardsToWatch([{ ...sampleCard, brandId: 'future-brand' }])
+      ).resolves.toBe(true);
+      const payload = updateApplicationContext.mock.calls[0]![0].payload[0];
+      expect(payload.brandId).toBe('future-brand');
+    });
+
     test('forwards the card isFavorite flag into the watch payload', async () => {
       const updateApplicationContext = jest.fn();
       let mod: any = null;

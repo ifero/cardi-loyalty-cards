@@ -2,7 +2,8 @@
 title: 'Tolerate unknown brand IDs'
 type: 'bugfix'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '3e36bbd5178fc477b37655f7afc5837862c05745'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -60,10 +61,10 @@ context:
 
 **Execution:**
 
-- [ ] `features/add-card/screens/CardSetupScreen.tsx` -- catalogue mode: shared name fallback, `brandId` from `params.brandId`; custom `null`; test in `CardSetupScreen.test.tsx` for unknown ID verbatim and custom null. Rationale: fixes empty-name/dropped-ID bug.
-- [ ] `features/cards/` tests (`CardTile`, `BrandHero`/`CardDetailScreen`) -- unknown-brand fallback; regression that saved unknown `brandId` renders real logo once catalogue gains the brand, no migration/user action. Rationale: proves auto-upgrade.
-- [ ] `core/sync/mappers.test.ts` -- cloud round-trip preserves unknown `brandId`; `core/watch-connectivity.test.ts` -- payload verbatim, no watch edit.
-- [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test` -- gates.
+- [x] `features/add-card/screens/CardSetupScreen.tsx` -- catalogue mode: shared name fallback, `brandId` from `params.brandId`; custom `null`; test in `CardSetupScreen.test.tsx` for unknown ID verbatim and custom null. Rationale: fixes empty-name/dropped-ID bug.
+- [x] `features/cards/` tests (`CardTile`, `BrandHero`/`CardDetailScreen`) -- unknown-brand fallback; regression that saved unknown `brandId` renders real logo once catalogue gains the brand, no migration/user action. Rationale: proves auto-upgrade.
+- [x] `core/sync/mappers.test.ts` -- cloud round-trip preserves unknown `brandId`; `core/watch-connectivity.test.ts` -- payload verbatim, no watch edit.
+- [x] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test` -- gates.
 
 **Acceptance Criteria:**
 
@@ -74,6 +75,11 @@ context:
 - Given gates/tests, when run, then they pass with no schema migration.
 
 ## Implementation Notes
+
+- **Fix (`features/add-card/screens/CardSetupScreen.tsx`):** catalogue mode now saves `name: brand?.name ?? params.brandName ?? ''` (the shared name is the fallback) and `brandId: params.brandId` — the ID the link carried persists verbatim even when the bundled catalogue does not know it (`useAddCard` stores `?? null`). Custom mode keeps passing `brandId: undefined` → stored `null`. `params.brandName` / `params.brandId` added to the `handleDone` deps.
+- **No schema, sync, watch or hook change:** `brand_id` stays unconstrained TEXT, `useBrandLogo` still looks the catalogue up per render (so a catalogue OTA update is the auto-upgrade), `CardTile`/`BrandHero` already fall back to the initials plate for an unresolved brand.
+- **Tests added:** `CardSetupScreen.test.tsx` — unknown `brandId` + shared name saves `{ name: 'Bottega', brandId: 'future-brand' }`, unknown `brandId` with no shared name still saves the ID verbatim (name `''`), custom mode asserts `brandId: undefined` at the `addCard` call (stored as `null` by `useAddCard`); `useBrandLogo.test.ts` — an unknown ID resolves once the catalogue gains it (push/pop on the bundled JSON); `CardTile.test.tsx` — an unknown `brandId` renders the initials plate, as a custom card; `core/sync/mappers.test.ts` — an unknown `brandId` round-trips verbatim; `core/watch-connectivity.test.ts` — an unknown `brandId` is forwarded verbatim in the watch payload.
+- **Evidence:** targeted suites 4/4 (116 tests) + `CardSetupScreen.test.tsx` 43 tests; full `yarn test`, `yarn typecheck`, `yarn lint`, `yarn format:check` green.
 
 ## Spec Change Log
 

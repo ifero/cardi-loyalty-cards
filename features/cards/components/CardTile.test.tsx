@@ -180,6 +180,14 @@ describe('CardTile', () => {
     });
   });
 
+  describe('Unknown brandId (Story 18.6)', () => {
+    it('falls back to the initials plate, exactly as a custom card, without crashing', () => {
+      render(<CardTile card={{ ...mockCard, brandId: 'future-brand' }} />);
+      expect(screen.getByText('T')).toBeTruthy();
+      expect(screen.getByText('Test Store')).toBeTruthy();
+    });
+  });
+
   describe('Catalogue card rendering (with brandId)', () => {
     const brandCard: LoyaltyCard = { ...mockCard, brandId: 'esselunga' };
 
