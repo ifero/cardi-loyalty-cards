@@ -41,12 +41,20 @@ describe('share token codec (Story 18.2)', () => {
   });
 
   it('puts the keys in compact order with nulls present', () => {
-    const encoded = encodeShareToken(base).split('.')[0] ?? '';
+    const nulls: SharePayloadV1 = {
+      v: 1,
+      n: 'Bar Sport',
+      b: '9876543210987',
+      f: 'CODE128',
+      i: null,
+      c: null
+    };
+    const encoded = encodeShareToken(nulls).split('.')[0] ?? '';
     const json = atob(
       encoded.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (encoded.length % 4)) % 4)
     );
     expect(json).toBe(
-      '{"v":1,"n":"Conad Card","b":"1234567890123","f":"EAN13","i":"conad","c":"green"}'
+      '{"v":1,"n":"Bar Sport","b":"9876543210987","f":"CODE128","i":null,"c":null}'
     );
   });
 
@@ -160,7 +168,10 @@ describe('share token codec (Story 18.2)', () => {
       '{"v":1,"n":"x","b":"1","f":"EAN13","c":null}',
       '{"v":1,"n":"x","b":"1","f":"EAN13","i":null}',
       '{"v":1,"n":5,"b":"1","f":"EAN13","i":null,"c":null}',
-      '{"v":1,"n":"x","b":"1","f":"EAN13","i":7,"c":null}'
+      '{"v":1,"n":"x","b":"1","f":"EAN13","i":7,"c":null}',
+      // A wrong-typed `v` is a broken token, not a newer version.
+      '{"v":"1","n":"x","b":"1","f":"EAN13","i":null,"c":null}',
+      '{"v":null,"n":"x","b":"1","f":"EAN13","i":null,"c":null}'
     ];
     for (const json of cases) {
       expect(decodeShareToken(tokenFromJson(json))).toEqual({ ok: false, reason: 'missing-field' });

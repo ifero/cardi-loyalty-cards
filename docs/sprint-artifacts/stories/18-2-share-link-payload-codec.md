@@ -82,6 +82,16 @@ context:
 - **Fixture:** 5 canonical pairs (branded, null brand/colour, unknown brand `brand-future` + unknown format `PDF417`, accented name, 50-character name); the test asserts `encodeShareToken(payload) === token` and `decodeShareToken(token)` round-trips byte-for-byte.
 - **Evidence:** `npx jest core/sharing` → 2 suites, 14 tests pass; coverage of `core/sharing/*.ts` → 97.81 % stmts / 88.07 % branch / 100 % funcs / 98.24 % lines; `yarn typecheck`, `yarn lint`, `yarn format:check` exit 0.
 
+### Review loops (bmad-build custom)
+
+- **Device check:** docs/pure-TS module, no app surface reached — skipped (1 line per the DEVICE CHECK fact).
+- **Code review loop — round 1 (2026-12-27):** fresh context-free reviewer on the diff (spec and tracker excluded): `VERDICT: APPROVED` (codec contract, four failure reasons, no React/Node/crypto imports, fixture cross-checked independently in Python, 14 tests pass).
+- **QA review loop — round 1 (2026-12-27):** `VERDICT: CHANGES_REQUESTED`, 2 findings, both verified true and fixed:
+  1. `share-token.ts` — a wrong-typed `v` (`"1"`, `null`, …) fell through to `unsupported-version`; now `typeof record.v !== 'number'` → `missing-field`, with two wrong-typed-`v` cases added to the missing-field test.
+  2. `share-token.test.ts` — the "compact order with nulls present" test encoded a payload whose `i`/`c` were non-null; it now encodes the null-brand/null-colour payload and asserts `"i":null,"c":null`.
+     Re-run after the fix: `npx jest core/sharing` 2 suites / 14 tests pass, `npx eslint core/sharing` and `npx tsc --noEmit` exit 0. Diff rewritten; QA round 2 launched.
+- **QA review loop — round 2 (2026-12-27):** `VERDICT: APPROVED` — every I/O-matrix row and acceptance criterion mapped to a named passing test (fixture pairs re-verified independently in Python; coverage 97.84 % stmts / 88.28 % branch / 100 % funcs / 98.26 % lines; eslint, tsc, prettier exit 0). Both loops converged.
+
 ## Spec Change Log
 
 ## Review Triage Log

@@ -195,6 +195,7 @@ export function decodeShareToken(token: string): ShareDecodeResult {
   const record = parsed as Record<string, unknown>;
 
   if (!('v' in record)) return { ok: false, reason: 'missing-field' };
+  if (typeof record.v !== 'number') return { ok: false, reason: 'missing-field' };
   if (record.v !== 1) return { ok: false, reason: 'unsupported-version' };
   if (
     typeof record.n !== 'string' ||
