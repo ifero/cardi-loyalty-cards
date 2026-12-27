@@ -613,5 +613,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 // Wrap the root component so Sentry can capture rendering errors and attach
-// navigation/touch context (Story 16.2).
-export default Sentry.wrap(RootLayout);
+// navigation/touch context (Story 16.2). Release only: Sentry.wrap remounts the
+// whole tree on Fast Refresh with RN 0.85+/React 19.2 (upstream #6514), and dev
+// transmission is already off (initSentry sets enabled: !__DEV__).
+export default __DEV__ ? RootLayout : Sentry.wrap(RootLayout);
