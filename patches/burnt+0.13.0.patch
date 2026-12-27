@@ -1,0 +1,13 @@
+diff --git a/node_modules/burnt/ios/Burnt.podspec b/node_modules/burnt/ios/Burnt.podspec
+index dfd07e4..4b4951e 100644
+--- a/node_modules/burnt/ios/Burnt.podspec
++++ b/node_modules/burnt/ios/Burnt.podspec
+@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
+   s.license        = package['license']
+   s.author         = package['author']
+   s.homepage       = package['homepage']
+-  s.platform       = :ios, '13.0'
++  s.platform       = :ios, '16.4'
+   s.swift_version  = '5.4'
+   s.source         = { git: 'https://github.com/nandorojo/burnt' }
+   s.static_framework = true

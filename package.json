@@ -61,7 +61,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@bacons/apple-targets": "^4.0.6",
+    "@bacons/apple-targets": "^5.0.0",
     "@bwip-js/react-native": "^4.8.0",
     "@expo/vector-icons": "^15.0.2",
     "@formatjs/intl-getcanonicallocales": "4.0.2",
