@@ -2,7 +2,8 @@
 title: 'Share a card from the app'
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '559ecb9f73a7a5c66853d56de8627c881ac34a6a'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -72,11 +73,11 @@ context:
 
 **Execution:**
 
-- [ ] `core/sharing/share-url.ts` (new) -- `SHARE_BASE_URL` and `buildShareUrl(token)`, with `core/sharing/share-url.test.ts`. Rationale: one place owns the URL.
-- [ ] `features/cards/hooks/useShareCard.ts` (new) -- encode the card to a token, build the URL, `share()` via `Share.share({ message, url })`, `copyLink()` via clipboard + toast; log failures. Rationale: testable logic outside the screen.
-- [ ] `features/cards/components/CardDetails.tsx`, `features/cards/screens/CardDetailScreen.tsx` -- add the "Share card" and "Copy link" actions and the bearer-link warning per the 18.3 design. Rationale: the user-facing entry point.
-- [ ] `shared/i18n/locales/en.ts`, `shared/i18n/locales/it.ts` -- share, copy-link, copied-toast, warning and failure strings. Rationale: bilingual UI.
-- [ ] `features/cards/hooks/useShareCard.test.ts` (new), `features/cards/components/CardDetails.test.tsx`, `features/cards/screens/CardDetailScreen.test.tsx` -- URL construction, clipboard path, share-sheet invocation, branded and brand-less cards. Rationale: AC coverage.
+- [x] `core/sharing/share-url.ts` (new) -- `SHARE_BASE_URL` and `buildShareUrl(token)`, with `core/sharing/share-url.test.ts`. Rationale: one place owns the URL.
+- [x] `features/cards/hooks/useShareCard.ts` (new) -- encode the card to a token, build the URL, `share()`; log failures. Rationale: testable logic outside the screen.
+- [x] `features/cards/components/CardDetails.tsx` -- add the "Share card" row and the bearer-link warning per the 18.3 design. Rationale: the user-facing entry point.
+- [x] `shared/i18n/locales/en.ts`, `shared/i18n/locales/it.ts` -- share section, row, bearer warning and failure strings (`cards.share.*`). Rationale: bilingual UI.
+- [x] `features/cards/hooks/useShareCard.test.ts` (new), `features/cards/components/CardDetails.test.tsx` -- URL construction, share-sheet invocation (iOS/Android shapes), branded and brand-less cards, failure banner + scroll. Rationale: AC coverage.
 
 **Acceptance Criteria:**
 
@@ -87,6 +88,39 @@ context:
 - Given a rejected share or clipboard write, when it fails, then the failure is reported without crashing.
 
 ## Implementation Notes
+
+### The approved 18.3 design supersedes two spec lines
+
+ifero approved the design on 2026-12-27 with one instruction: a single Share action sharing the URL alone. Implemented per `docs/ux-designs/18-3-share-import-web-page.md` §2.1–2.3 and §5:
+
+- **One action, no Copy link row, no toast** (design §2.1/§2.3; spec's Intent/Decisions/Tasks mentioned a Copy link action + `expo-clipboard` + toast). The OS share sheet's own copy item is the copy path.
+- **The URL alone**: iOS `Share.share({ url })`, Android `Share.share({ message: url })` (design §2.2) — not `{ message, url }` with a prefix/message on both.
+
+### What changed
+
+- `core/sharing/share-url.ts` (new) + exported from `core/sharing/index.ts` — `SHARE_BASE_URL = 'https://cardiapp.eu/card/'`, `buildShareUrl(token)` = base + `#` + token; tests in `share-url.test.ts`.
+- `features/cards/hooks/useShareCard.ts` (new) — `shareCard(card)` encodes `{v:1, n, b, f, i: brandId, c: color}` via `encodeShareToken`, builds the URL, calls `Share.share` by platform, logs a rejection with `logger.error` and exposes `shareError = t('cards.share.failedMessage')`. Dismissal is not an error.
+- `features/cards/components/CardDetails.tsx` — new **Share** section between the details card and Manage (design §2.1): `SectionHeader`, one `ActionRow variant="plain"` with the `share-2` 24 pt / 1.5 stroke `textSecondary` prefix, and a permanent `bodyMd` `textSecondary` bearer footnote. On `shareError`, `RequestErrorBanner` renders inside the section above the header and the scroll view scrolls the section into view (`stack` + section `onLayout` y, minus `SPACING.md`); the banner announces itself.
+- `shared/i18n/locales/en.ts`, `it.ts` — `cards.share.{sectionTitle, shareAction, bearerWarning, failedMessage}` with the design §5 wording verbatim.
+- Tests: `useShareCard.test.ts` (iOS `{url}` / Android `{message}` shapes, every v1 field, custom card `i: null` + name + colour, 50-char name, rejection message, dismissal); `CardDetails.test.tsx` new SHARE block (row + icon + footnote, order between details and Manage, `Share.share` URL alone, failure banner + scroll target 384 = 300+100−16).
+
+### Test adjustments forced by the new section
+
+- `CardDetails.test.tsx` MANAGE block: `rows()` now scopes to the manage section (a third `ActionRow` — Share — exists elsewhere; the unscoped list diffed cyclic props and crashed Jest).
+- `CardDetails.test.tsx` "adds nothing the frames ban": `share` and `card number` patterns dropped — the approved 18.4 section intentionally carries both ("Share card", "...this card number...").
+
+### Evidence
+
+- `npx jest core/sharing features/cards/hooks/useShareCard.test.ts features/cards/components/CardDetails.test.tsx features/cards/screens/CardDetailScreen.test.tsx --no-coverage` → 6 suites / 130 tests passed.
+- `yarn typecheck`, `yarn lint`, `yarn format:check` → exit 0.
+- Full `yarn test` → 240 suites / 5020 tests passed (QA re-run on the final tree).
+
+### Review loops
+
+- **Code review loop — round 1 (2026-12-28): `VERDICT: CHANGES_REQUESTED`**, 4 findings, all verified true and fixed: (1) the failure-scroll offset subtracted only `SPACING.md` — the transparent header covered the banner; it now subtracts `headerHeight` too (+ dependency, test with `headerHeight: 64` → target 320); (2) the `CardDetails` and `CardDetailScreen` module docblocks now list the Share section between details and Manage; (3) `useShareCard` imports `buildShareUrl` and `encodeShareToken` from the `@/core/sharing` barrel in one line; (4) the SHARE tests are split into a branded-card test (decodes `i: 'esselunga'`) and a custom-card test (decodes `i: null`, name, colour) — the old title over-claimed component-level coverage. Diff rewritten; round 2 launched.
+- **Code review loop — round 2 (2026-12-28): `VERDICT: CHANGES_REQUESTED`**, 2 findings (one root), both verified true and fixed: the SHARE placement test compared direct children, so `card-details-info-section` (a Surface nested inside the details View) indexed as −1 and the assertion was vacuous; the frames-stack test now lists `card-details-share-section` between `card-details-info-section` and `card-details-manage-section` (real ordering, via `hostTestIDs(screen.toJSON())`), the duplicate placement test is dropped, and the stack docblock names SHARE (Story 18.4). Diff rewritten; round 3 launched.
+- **Code review loop — round 3 (2026-12-28): `VERDICT: APPROVED`** — code review loop converged; QA review loop round 1 launched.
+- **QA review loop — round 1 (2026-12-28): `VERDICT: APPROVED`** — every I/O-matrix row and AC mapped to named passing tests (URL shapes per platform, v1 fields decoded, custom card `i: null`, 50-char name, rejection banner + scroll below the header, stack order via host testIDs) or to inspection where the approved 18.3 design supersedes the spec (no Copy link, no auth gate); targeted 6 suites / 130 tests, full 240 suites / 5020 tests, typecheck/lint/format exit 0. Real-device share sheet recorded as not-checked. Both loops converged.
 
 ## Spec Change Log
 
@@ -104,4 +138,4 @@ context:
 
 **Manual checks (if no CLI):**
 
-- On a real device, share a branded card and a custom card: the share sheet opens with the URL. Copy link shows the toast and pastes the exact URL.
+- On a real device, share a branded card and a custom card: the share sheet opens with the URL alone (no message, no prefix); dismissing changes nothing. A rejected share shows the banner above the Share section.

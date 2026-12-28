@@ -685,6 +685,13 @@ export const en = {
       copyFailedTitle: 'Error',
       copyFailedMessage: 'Failed to copy barcode to clipboard'
     },
+    share: {
+      sectionTitle: 'Share',
+      shareAction: 'Share card',
+      bearerWarning:
+        'Anyone with the link can see and use this card number. Share it only with people you trust.',
+      failedMessage: "Couldn't share the link. Try again."
+    },
     flash: {
       dismissOverlayA11yLabel: 'Dismiss barcode overlay',
       dismissOverlayA11yHint: 'Tap anywhere to close',

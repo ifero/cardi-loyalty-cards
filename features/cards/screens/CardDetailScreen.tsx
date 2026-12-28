@@ -7,8 +7,8 @@
  * Displays full details of a loyalty card with:
  * - a transparent native bar over the card's own field, which blends to the ground colour once the
  *   hero has scrolled away (`CardDetailHeader`)
- * - the hero, the barcode with its fullscreen overlay, the details and the Manage actions
- *   (`CardDetails`)
+ * - the hero, the barcode with its fullscreen overlay, the details, the Share row and the Manage
+ *   actions (`CardDetails`)
  */
 
 import { useHeaderHeight } from '@react-navigation/elements';
