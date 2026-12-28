@@ -12,7 +12,7 @@ export const buildShareUrl = (token: string): string => `${SHARE_BASE_URL}#${tok
  * `https://cardiapp.eu/card/#<token>` or the custom scheme `cardi://card/import#<token>` — or
  * `null` when the URL is neither (or carries no token). Pure: no React, no platform APIs.
  */
-export function tokenFromShareLink(url: string): string | null {
+export const tokenFromShareLink = (url: string): string | null => {
   const hashIndex = url.indexOf('#');
   if (hashIndex < 0) return null;
   const before = url.slice(0, hashIndex);
@@ -26,4 +26,4 @@ export function tokenFromShareLink(url: string): string | null {
     // expo-router hands a custom-scheme URL to `redirectSystemPath` as its path alone too.
     before === '/card/import';
   return isHttps || isScheme ? token : null;
-}
+};

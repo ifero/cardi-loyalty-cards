@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import {
+  barcodeFormatSchema,
   CARD_COLOR_KEYS,
   DEFAULT_CARD_COLOR,
   type BarcodeFormat,
@@ -10,15 +11,16 @@ import { decodeShareToken, type ShareDecodeResult, type SharePayloadV1 } from '@
 
 import { useAddCard } from '@/features/cards/hooks/useAddCard';
 
-/** The six formats the app knows (`core/schemas/card.ts`). */
-export const KNOWN_BARCODE_FORMATS: readonly BarcodeFormat[] = [
-  'CODE128',
-  'EAN13',
-  'EAN8',
-  'QR',
-  'CODE39',
-  'UPCA'
-];
+/**
+ * The name `loyaltyCardSchema` accepts: 50 characters at most. A link is untrusted input, and a
+ * longer name would save locally but be refused by every cloud upload and backup import. The
+ * replace drops the first half of an emoji the cut split in two.
+ */
+const toCardName = (name: string): string =>
+  name
+    .trim()
+    .slice(0, 50)
+    .replace(/[\uD800-\uDBFF]$/, '');
 
 export interface ImportedCard {
   name: string;
@@ -35,30 +37,29 @@ export interface ImportedCard {
 }
 
 /** Resolve a v1 payload into what the preview shows and what `useAddCard` saves (design §2.4–2.6). */
-export function resolveImportedCard(payload: SharePayloadV1): ImportedCard {
-  const knownFormat = KNOWN_BARCODE_FORMATS.includes(payload.f as BarcodeFormat)
-    ? (payload.f as BarcodeFormat)
-    : null;
+export const resolveImportedCard = (payload: SharePayloadV1): ImportedCard => {
+  const knownFormat = barcodeFormatSchema.safeParse(payload.f).data ?? null;
   const colorKnown =
     payload.c !== null && (CARD_COLOR_KEYS as readonly string[]).includes(payload.c);
   const color = colorKnown ? (payload.c as CardColor) : DEFAULT_CARD_COLOR;
 
   return {
-    name: payload.n,
-    barcode: payload.b,
+    name: toCardName(payload.n),
+    // Trimmed as `useAddCard` stores it, so the duplicate check compares like with like.
+    barcode: payload.b.trim(),
     format: payload.f,
     knownFormat,
     brandId: payload.i,
     color,
     colorKnown
   };
-}
+};
 
 /**
  * Story 18.5: decode the token the import route carries and expose `useAddCard` for saving.
  * Decoding is pure and never throws; a missing token is treated as malformed input.
  */
-export function useImportCard(token: string | undefined) {
+export const useImportCard = (token: string | undefined) => {
   const result = useMemo<ShareDecodeResult>(
     () => (token ? decodeShareToken(token) : { ok: false, reason: 'malformed-base64' }),
     [token]
@@ -67,4 +68,4 @@ export function useImportCard(token: string | undefined) {
   const { addCard, isLoading, error } = useAddCard();
 
   return { result, card, addCard, isSaving: isLoading, saveError: error };
-}
+};

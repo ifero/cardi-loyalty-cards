@@ -88,9 +88,7 @@ const HOME_TITLE_FONT = {
 const RootLayoutContent = ({ isAuthenticated }: { isAuthenticated: boolean }) => {
   const { isDark, theme } = useTheme();
   const router = useRouter();
-  // Optional call: the layout's own tests mock `expo-router`; a link-opened first launch
-  // (Story 18.5) must not be bounced off `/card/import` to the welcome screen.
-  const pathname = usePathname?.();
+  const pathname = usePathname();
   const { t } = useTranslation();
 
   // Onboarding/welcome gate.
@@ -115,7 +113,7 @@ const RootLayoutContent = ({ isAuthenticated }: { isAuthenticated: boolean }) =>
       return undefined;
     }
 
-    if (isFirstLaunch() && !pathname?.startsWith('/card/import')) {
+    if (isFirstLaunch() && !pathname.startsWith('/card/import')) {
       // Story 18.5: a link-opened first launch must land on the import preview, not `/welcome`.
       // On Android cold start the pathname is still `/` when this effect first runs, so the
       // launch URL is the reliable signal; a pathname change cancels the pending redirect.

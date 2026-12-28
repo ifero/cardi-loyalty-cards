@@ -4,19 +4,27 @@ import { CloudCardRow } from '@/core/sync';
 import { getSupabaseClient } from './client';
 import { cloudLoyaltyCardSchema } from './schemas';
 
+/**
+ * Upload the rows the schema accepts. A row it refuses is still reported as an error, but it no
+ * longer holds back the rest of its batch: a card imported from a link can carry a barcode format
+ * this version does not know (Story 18.5), and that must not stop every other card from syncing.
+ */
 export const upsertCards = async (cards: CloudCardRow[]): Promise<{ error: string | null }> => {
-  const invalidRows = cards.filter(
-    (row) => parseWithLogging(cloudLoyaltyCardSchema, row, 'supabase:upsertCards') === null
+  const validRows = cards.filter(
+    (row) => parseWithLogging(cloudLoyaltyCardSchema, row, 'supabase:upsertCards') !== null
   );
+  const invalidCount = cards.length - validRows.length;
 
-  if (invalidRows.length > 0) {
-    return { error: `Validation failed for ${invalidRows.length} card(s) before cloud upload.` };
+  if (validRows.length > 0) {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from('loyalty_cards').upsert(validRows, { onConflict: 'id' });
+    if (error) return { error: error.message };
   }
 
-  const supabase = getSupabaseClient();
-  const { error } = await supabase.from('loyalty_cards').upsert(cards, { onConflict: 'id' });
-
-  return { error: error?.message ?? null };
+  return {
+    error:
+      invalidCount > 0 ? `Validation failed for ${invalidCount} card(s) before cloud upload.` : null
+  };
 };
 
 /**
