@@ -1,3 +1,4 @@
+import Dispatch
 import XCTest
 
 @testable import MyLoyaltyCardsWatch
@@ -485,6 +486,24 @@ final class BarcodeGeneratorTests: XCTestCase {
   // for the module maths and the rasterisation, and one result was thrown away.
   // `renderStartCountForTesting` is the observable that separates "one render,
   // shared" from "two renders, one discarded" — `isImageCached` alone cannot.
+  //
+  // The render gate (`setRenderGateForTesting`) holds a render in flight, so an
+  // overlap is arranged rather than hoped for: without it a fast render can finish
+  // before the second caller arrives and every assertion still passes on a broken
+  // join. `entered` signals once per render that reaches the gate, `release` lets a
+  // render through; every test clears the gate in a `defer`.
+
+  private func installRenderGate() -> (
+    entered: DispatchSemaphore, release: DispatchSemaphore
+  ) {
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    BarcodeGenerator.setRenderGateForTesting {
+      entered.signal()
+      release.wait()
+    }
+    return (entered, release)
+  }
 
   func test_generateImage_concurrentIdenticalRequests_renderOnceAndShareResult() async throws {
     // A size no other test uses, so the cache starts cold for this key.
@@ -492,26 +511,47 @@ final class BarcodeGeneratorTests: XCTestCase {
     let value = "5901234123457"
     let format = "EAN13"
 
+    let (entered, release) = installRenderGate()
+    defer { BarcodeGenerator.setRenderGateForTesting(nil) }
+
     XCTAssertEqual(
       BarcodeGenerator.renderStartCountForTesting(
         value: value, formatString: format, pixelSize: size),
       0, "the render counter starts empty for a fresh key")
 
-    async let first = BarcodeGenerator.generateImage(
-      value: value, formatString: format, pixelSize: size)
-    async let second = BarcodeGenerator.generateImage(
-      value: value, formatString: format, pixelSize: size)
-    let (image1, image2) = await (first, second)
+    let first = Task {
+      await BarcodeGenerator.generateImage(
+        value: value, formatString: format, pixelSize: size)
+    }
+    XCTAssertEqual(
+      entered.wait(timeout: .now() + 5), .success,
+      "the first caller's render must reach the gate")
 
-    XCTAssertNotNil(image1)
-    XCTAssertNotNil(image2, "the joined caller receives the render's image")
-
-    // Exactly one render started for two overlapping requests — the dedupe itself,
-    // not just its (identical) visible outcome.
+    // The first render is still in flight — held at the gate — when the second
+    // request for the same barcode arrives, so this is a join or a second render,
+    // never a cache hit.
+    let second = Task {
+      await BarcodeGenerator.generateImage(
+        value: value, formatString: format, pixelSize: size)
+    }
+    // Give the second caller time to reach the in-flight lookup before the render
+    // is allowed to finish.
+    try await Task.sleep(nanoseconds: 50_000_000)
     XCTAssertEqual(
       BarcodeGenerator.renderStartCountForTesting(
         value: value, formatString: format, pixelSize: size),
-      1, "two concurrent identical requests must render once")
+      1, "the second request must join the in-flight render, not start a second one")
+
+    // Two credits: a broken join starts a second render that also waits at the gate,
+    // and failing must report a count, not hang the suite.
+    release.signal()
+    release.signal()
+    BarcodeGenerator.setRenderGateForTesting(nil)
+    let image1 = await first.value
+    let image2 = await second.value
+
+    XCTAssertNotNil(image1)
+    XCTAssertNotNil(image2, "the joined caller receives the render's image")
 
     // And the shared render left nothing behind: the entry is removed on success,
     // so the registry is empty once both callers have resumed.
@@ -524,15 +564,34 @@ final class BarcodeGeneratorTests: XCTestCase {
   }
 
   func test_generateImage_concurrentDifferentBarcodes_eachRender() async throws {
-    // Different keys must not join each other's render: each starts its own, and
-    // neither waits for the other.
+    // Different keys must not join each other's render: both renders reach the gate
+    // while the first is still unreleased, which is exactly "neither waits for the
+    // other". A serialising bug times out the second wait instead of passing.
     let size = CGSize(width: 337, height: 173)
 
-    async let first = BarcodeGenerator.generateImage(
-      value: "5901234123457", formatString: "EAN13", pixelSize: size)
-    async let second = BarcodeGenerator.generateImage(
-      value: "95200002", formatString: "EAN8", pixelSize: size)
-    let (image1, image2) = await (first, second)
+    let (entered, release) = installRenderGate()
+    defer { BarcodeGenerator.setRenderGateForTesting(nil) }
+
+    let first = Task {
+      await BarcodeGenerator.generateImage(
+        value: "5901234123457", formatString: "EAN13", pixelSize: size)
+    }
+    let second = Task {
+      await BarcodeGenerator.generateImage(
+        value: "95200002", formatString: "EAN8", pixelSize: size)
+    }
+
+    XCTAssertEqual(
+      entered.wait(timeout: .now() + 5), .success, "the EAN-13 render must reach the gate")
+    XCTAssertEqual(
+      entered.wait(timeout: .now() + 5), .success,
+      "the EAN-8 render must start while the EAN-13 render is still in flight")
+
+    release.signal()
+    release.signal()
+    BarcodeGenerator.setRenderGateForTesting(nil)
+    let image1 = await first.value
+    let image2 = await second.value
 
     XCTAssertNotNil(image1)
     XCTAssertNotNil(image2)
@@ -547,27 +606,43 @@ final class BarcodeGeneratorTests: XCTestCase {
   }
 
   func test_generateImage_failedRender_leavesNoStuckInFlightEntry() async throws {
-    // A value the encoder refuses: both callers get nil — the joined caller
-    // inherits the failure, it does not retry or substitute a symbology — and
-    // the registry must be empty afterwards, so the next request renders fresh.
-    // The requests are sequential rather than concurrent on purpose: the encoder
-    // refuses synchronously, before any render starts, so there is no in-flight
-    // window to join; what is pinned here is the exit path that removes the entry.
+    // A value the encoder refuses: the refusal happens inside the shared render, so
+    // two overlapping callers both get nil — the joined caller inherits the failure,
+    // it does not retry or substitute a symbology — and the registry is empty
+    // afterwards, so the next request starts fresh.
     let size = CGSize(width: 341, height: 167)
     let value = "95200003"  // EAN-8 with a mistyped check digit
     let format = "EAN8"
 
-    let first = await BarcodeGenerator.generateImage(
-      value: value, formatString: format, pixelSize: size)
-    let second = await BarcodeGenerator.generateImage(
-      value: value, formatString: format, pixelSize: size)
+    let (entered, release) = installRenderGate()
+    defer { BarcodeGenerator.setRenderGateForTesting(nil) }
 
-    XCTAssertNil(first)
-    XCTAssertNil(second, "a second caller gets the same nil, not a retry")
+    let first = Task {
+      await BarcodeGenerator.generateImage(
+        value: value, formatString: format, pixelSize: size)
+    }
+    XCTAssertEqual(
+      entered.wait(timeout: .now() + 5), .success,
+      "the refused render must still reach the gate")
+
+    let second = Task {
+      await BarcodeGenerator.generateImage(
+        value: value, formatString: format, pixelSize: size)
+    }
+    try await Task.sleep(nanoseconds: 50_000_000)
     XCTAssertEqual(
       BarcodeGenerator.renderStartCountForTesting(
         value: value, formatString: format, pixelSize: size),
-      2, "each failed request rendered once and cleaned up after itself")
+      1, "the second caller joins the doomed render instead of starting its own")
+
+    release.signal()
+    release.signal()
+    BarcodeGenerator.setRenderGateForTesting(nil)
+    let firstResult = await first.value
+    let secondResult = await second.value
+
+    XCTAssertNil(firstResult)
+    XCTAssertNil(secondResult, "the joined caller gets the same nil, not a retry")
     XCTAssertFalse(
       BarcodeGenerator.hasInFlightRender(
         value: value, formatString: format, pixelSize: size),
@@ -578,32 +653,52 @@ final class BarcodeGeneratorTests: XCTestCase {
   }
 
   func test_generateImage_cancelledCaller_doesNotPolluteTheRegistry() async throws {
-    // The caller that started the render is cancelled (the crown moves, the view
-    // goes away). It must not leave a half-finished entry behind, and a later
-    // request for the same barcode renders normally.
+    // The caller that started the render is cancelled while its render is held in
+    // flight (the crown moves, the view goes away). The render is detached and
+    // shared, so it finishes and caches the image for later callers; the cancelled
+    // caller gets nil, and when it returns the registry is empty.
     let size = CGSize(width: 347, height: 179)
     let value = "5901234123457"
     let format = "EAN13"
+
+    let (entered, release) = installRenderGate()
+    defer { BarcodeGenerator.setRenderGateForTesting(nil) }
 
     let caller = Task {
       await BarcodeGenerator.generateImage(
         value: value, formatString: format, pixelSize: size)
     }
-    // Let the caller register its render, then cancel it. The render itself is
-    // detached, so what is being cancelled is this caller, not the shared work.
-    try await Task.sleep(nanoseconds: 50_000_000)
-    caller.cancel()
-    _ = await caller.value
+    XCTAssertEqual(
+      entered.wait(timeout: .now() + 5), .success,
+      "the render must be in flight before the caller is cancelled")
 
+    caller.cancel()
+    release.signal()
+    release.signal()
+    BarcodeGenerator.setRenderGateForTesting(nil)
+
+    let result = await caller.value
+    XCTAssertNil(result, "a cancelled caller gets nil, not the shared render's image")
     XCTAssertFalse(
       BarcodeGenerator.hasInFlightRender(
         value: value, formatString: format, pixelSize: size),
       "a cancelled caller must not leave an entry in the registry")
+    XCTAssertTrue(
+      BarcodeGenerator.isImageCached(value: value, formatString: format, pixelSize: size),
+      "the shared render still ran to completion and cached its image")
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: value, formatString: format, pixelSize: size),
+      1)
 
-    // The next request renders normally — a fresh render, not a join onto the
-    // cancelled caller's leftover.
+    // The next request is a cache hit on the render the cancelled caller left behind:
+    // no new render, and the image it could not use is still good for this caller.
     let image = await BarcodeGenerator.generateImage(
       value: value, formatString: format, pixelSize: size)
-    XCTAssertNotNil(image, "the request after a cancellation renders normally")
+    XCTAssertNotNil(image, "the request after a cancellation still gets the image")
+    XCTAssertEqual(
+      BarcodeGenerator.renderStartCountForTesting(
+        value: value, formatString: format, pixelSize: size),
+      1, "the later request reuses the cached image instead of rendering again")
   }
 }

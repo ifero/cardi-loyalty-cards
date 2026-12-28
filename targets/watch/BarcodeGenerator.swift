@@ -63,8 +63,10 @@ struct BarcodeGenerator {
   /// Renders currently in flight, keyed by the same `cacheKey` as the image cache
   /// (Story 16.58). A request that arrives while its render is running joins that
   /// render instead of starting a second one. An entry lives only for the render's
-  /// duration: the task that owns it removes it in a `defer`, so success, failure
-  /// and cancellation all empty the registry. Guarded by `inFlightRendersLock`.
+  /// duration: the task that owns it removes it in a `defer`, so an image and a
+  /// failed render (`nil`) both empty the registry. The render task is detached and
+  /// never cancelled, so there is no cancellation exit path to cover. Guarded by
+  /// `inFlightRendersLock`.
   private static let inFlightRendersLock = NSLock()
   private static var inFlightRenders: [String: Task<Image?, Never>] = [:]
 
@@ -83,7 +85,7 @@ struct BarcodeGenerator {
     }
 
     #if DEBUG
-      recordRenderStart(forKey: key as NSString)
+      recordRenderStart(forKey: key)
     #endif
 
     let task = makeTask()
@@ -103,13 +105,35 @@ struct BarcodeGenerator {
     /// tell one shared render from two. Incremented under the same lock that
     /// registers the render, and compiled out of release builds.
     private static let renderStartCountsLock = NSLock()
-    private static var renderStartCounts: [NSString: Int] = [:]
+    private static var renderStartCounts: [String: Int] = [:]
 
-    private static func recordRenderStart(forKey key: NSString) {
+    private static func recordRenderStart(forKey key: String) {
       renderStartCountsLock.lock()
       defer { renderStartCountsLock.unlock() }
 
       renderStartCounts[key, default: 0] += 1
+    }
+
+    /// Test hook: called inside a render before it encodes or rasterises anything,
+    /// so a test can hold one render in flight and observe what another caller does
+    /// while it runs. Nil in every normal run; the concurrency tests set it and
+    /// reset it in a `defer`.
+    private static let renderGateLock = NSLock()
+    private static var renderGate: (@Sendable () -> Void)?
+
+    static func setRenderGateForTesting(_ gate: (@Sendable () -> Void)?) {
+      renderGateLock.lock()
+      defer { renderGateLock.unlock() }
+
+      renderGate = gate
+    }
+
+    private static func waitAtRenderGate() {
+      renderGateLock.lock()
+      let gate = renderGate
+      renderGateLock.unlock()
+
+      gate?()
     }
   #endif
 
@@ -133,14 +157,17 @@ struct BarcodeGenerator {
   ///
   /// Concurrent requests for the same barcode share one render (Story 16.58): the
   /// first caller starts it, later callers join it and receive its outcome —
-  /// including `nil` — instead of rendering a second time. The in-flight entry is
-  /// removed when the render finishes, on success, failure and cancellation alike.
+  /// including `nil` — instead of rendering a second time. The render is detached
+  /// from every caller and nobody cancels it, so a caller that is cancelled does
+  /// not abort the shared work; that caller gets `nil` instead of the result.
   static func generateImage(
     value: String,
     formatString: String?,
     pixelSize: CGSize,
     orientation: WatchBarcodeOrientation = .horizontal
   ) async -> Image? {
+    if Task.isCancelled { return nil }
+
     guard let fmt = format(from: formatString) else { return nil }
 
     let key = cacheKey(
@@ -158,9 +185,9 @@ struct BarcodeGenerator {
     let renderKey = key as String
     let inFlight = withInFlightRender(forKey: renderKey) {
       let task = Task.detached(priority: .userInitiated) {
-        // Removed on every exit path: success, a render that produced no image,
-        // and cancellation. `defer` is what makes "no half-finished entry behind"
-        // a structural property rather than something each return must remember.
+        // Removed on every exit path: an image and a render that produced no image
+        // alike. `defer` is what makes "no half-finished entry behind" a structural
+        // property rather than something each return must remember.
         defer { removeInFlightRender(forKey: renderKey) }
         return await renderImage(
           value: value, format: fmt, key: key, pixelSize: pixelSize,
@@ -169,7 +196,12 @@ struct BarcodeGenerator {
       return task
     }
 
-    return await inFlight.value
+    let result = await inFlight.value
+
+    // The render ran to completion for the other callers regardless; this caller
+    // only decides whether it still wants the result.
+    if Task.isCancelled { return nil }
+    return result
   }
 
   /// The single render behind `generateImage`'s cache miss, shared by every caller
@@ -182,9 +214,14 @@ struct BarcodeGenerator {
     pixelSize: CGSize,
     orientation: WatchBarcodeOrientation
   ) async -> Image? {
-    // A caller cancelled before the render even starts must not leave work behind;
-    // the registry cleanup is the task's `defer`, so returning here is enough.
-    if Task.isCancelled { return nil }
+    #if DEBUG
+      waitAtRenderGate()
+    #endif
+
+    // No `Task.isCancelled` check here: this body runs in a detached task nobody
+    // holds a handle to cancel, so its own cancellation flag is always false, and
+    // one caller going away must not abort work the other callers are awaiting.
+    // `generateImage` answers cancellation from the caller's own state instead.
 
     // QR is drawn by Core Image; every other format goes through the module renderer.
     if fmt == .QR {
@@ -208,8 +245,6 @@ struct BarcodeGenerator {
       }
     }
     guard let safeCG = cgImage else { return nil }
-
-    if Task.isCancelled { return nil }
 
     let uiImage = await MainActor.run {
       UIImage(cgImage: safeCG, scale: deviceScale, orientation: .up)
@@ -952,7 +987,7 @@ struct BarcodeGenerator {
     ) -> Int {
       guard let fmt = format(from: formatString) else { return 0 }
       let key = cacheKey(
-        value: value, format: fmt, pixelSize: pixelSize, orientation: orientation)
+        value: value, format: fmt, pixelSize: pixelSize, orientation: orientation) as String
 
       renderStartCountsLock.lock()
       defer { renderStartCountsLock.unlock() }
