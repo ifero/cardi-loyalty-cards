@@ -585,6 +585,25 @@ export const en = {
       cardNumberPlaceholder: 'Enter or scan card number',
       colorLabel: 'Card Color',
       inlineScanAccessibilityLabel: 'Scan barcode with camera'
+    },
+    import: {
+      title: 'Import card',
+      addAction: 'Add to my cards',
+      cancelAction: 'Cancel',
+      duplicateTitle: 'You already have this card',
+      duplicateBody: 'A card with this number is already in your wallet.',
+      duplicateConfirm: 'Add anyway',
+      unknownFormatHint: 'Update the app to display this code',
+      errorTitleMalformed: 'This link looks damaged',
+      errorBodyMalformed:
+        'The link is incomplete or was cut off. Ask the sender to share it again.',
+      errorBodyChecksum:
+        "The link's contents don't match. It may have been broken when copied or forwarded.",
+      errorTitleVersion: 'Update the app to open this link',
+      errorBodyVersion: 'This card was shared from a newer version of Cardì.',
+      errorBodyMissing:
+        'Part of the card is missing from the link. Ask the sender to share it again.',
+      errorBack: 'Go back'
     }
   },
   cards: {

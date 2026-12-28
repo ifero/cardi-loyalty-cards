@@ -3,13 +3,13 @@ import '@/shared/theme/unistyles'; // Registers Unistyles themes (StyleSheet.con
 import '@/shared/i18n';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -17,6 +17,7 @@ import { getOrCreateGuestSessionId } from '@/core/auth/guest-session-repository'
 import { initializeDatabase } from '@/core/database';
 import { applyWatchUsageEvents, getAllCards } from '@/core/database/card-repository';
 import { initSentry } from '@/core/observability/sentry';
+import { tokenFromShareLink } from '@/core/sharing';
 import { logger } from '@/core/utils/logger';
 import { withTimeout } from '@/core/utils/with-timeout';
 import { parseWatchUsageEvent } from '@/core/watch-connectivity';
@@ -87,6 +88,9 @@ const HOME_TITLE_FONT = {
 const RootLayoutContent = ({ isAuthenticated }: { isAuthenticated: boolean }) => {
   const { isDark, theme } = useTheme();
   const router = useRouter();
+  // Optional call: the layout's own tests mock `expo-router`; a link-opened first launch
+  // (Story 18.5) must not be bounced off `/card/import` to the welcome screen.
+  const pathname = usePathname?.();
   const { t } = useTranslation();
 
   // Onboarding/welcome gate.
@@ -108,13 +112,28 @@ const RootLayoutContent = ({ isAuthenticated }: { isAuthenticated: boolean }) =>
       if (isFirstLaunch()) {
         completeFirstLaunch();
       }
-      return;
+      return undefined;
     }
 
-    if (isFirstLaunch()) {
-      router.replace('/welcome');
+    if (isFirstLaunch() && !pathname?.startsWith('/card/import')) {
+      // Story 18.5: a link-opened first launch must land on the import preview, not `/welcome`.
+      // On Android cold start the pathname is still `/` when this effect first runs, so the
+      // launch URL is the reliable signal; a pathname change cancels the pending redirect.
+      let cancelled = false;
+      Promise.resolve(Linking.getInitialURL())
+        .catch(() => null)
+        .then((initialUrl) => {
+          if (cancelled) return;
+          if (initialUrl && tokenFromShareLink(initialUrl)) return;
+          if (isFirstLaunch()) router.replace('/welcome');
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [router, isAuthenticated]);
+
+    return undefined;
+  }, [router, isAuthenticated, pathname]);
 
   return (
     <>
@@ -220,6 +239,12 @@ const RootLayoutContent = ({ isAuthenticated }: { isAuthenticated: boolean }) =>
           name="card/[id]"
           options={{
             title: t('navigation.cardDetails')
+          }}
+        />
+        <Stack.Screen
+          name="card/import"
+          options={{
+            title: t('addCard.import.title')
           }}
         />
         <Stack.Screen

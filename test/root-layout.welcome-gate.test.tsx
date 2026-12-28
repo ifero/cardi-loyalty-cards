@@ -13,6 +13,7 @@
  */
 import { act, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { Linking } from 'react-native';
 
 import { changeAppLanguage } from '@/shared/i18n';
 
@@ -20,8 +21,11 @@ import RootLayout from '@/app/_layout';
 
 const mockReplace = jest.fn();
 const mockRouter = { replace: mockReplace, back: jest.fn(), push: jest.fn() };
+/** The current route `usePathname` reports (Story 18.5's link-opened first launch). */
+let mockPathname = '/';
 
 const mockGetAllCards = jest.fn().mockResolvedValue([]);
+const mockGetInitialURL = jest.spyOn(Linking, 'getInitialURL');
 const mockOnAuthStateChange = jest.fn();
 const mockIsFirstLaunch = jest.fn();
 const mockCompleteFirstLaunch = jest.fn();
@@ -43,7 +47,8 @@ jest.mock('expo-router', () => {
 
   return {
     Stack,
-    useRouter: () => mockRouter
+    useRouter: () => mockRouter,
+    usePathname: () => mockPathname
   };
 });
 
@@ -115,9 +120,42 @@ const emitInitialSession = (initialSession: unknown) => {
 describe('RootLayout welcome gate (auth-aware)', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPathname = '/';
+    mockGetInitialURL.mockResolvedValue(null);
     await act(async () => {
       await changeAppLanguage('en');
     });
+  });
+
+  it.each(['cardi://card/import#tok.12345678', 'https://cardiapp.eu/card/#tok.12345678'])(
+    'does NOT bounce an Android cold start launched from a share link (%s)',
+    async (launchUrl) => {
+      // Android resolves the launch URL asynchronously, so the pathname is still '/' when the
+      // gate effect first runs: the launch URL is what keeps /welcome away (Story 18.5).
+      mockPathname = '/';
+      mockGetInitialURL.mockResolvedValue(launchUrl);
+      emitInitialSession(null);
+      mockIsFirstLaunch.mockReturnValue(true);
+
+      render(<RootLayout />);
+
+      await waitFor(() => expect(mockGetAllCards).toHaveBeenCalled());
+      expect(mockReplace).not.toHaveBeenCalledWith('/welcome');
+    }
+  );
+
+  it('does NOT bounce a signed-out first-launch user off /card/import (Story 18.5)', async () => {
+    // The link-opened first launch (cold start on cardi://card/import#<token> or the HTTPS
+    // share link) must show the import preview, not the welcome screen.
+    mockPathname = '/card/import';
+    emitInitialSession(null);
+    mockIsFirstLaunch.mockReturnValue(true);
+
+    render(<RootLayout />);
+
+    await waitFor(() => expect(mockGetAllCards).toHaveBeenCalled());
+    expect(mockReplace).not.toHaveBeenCalledWith('/welcome');
+    expect(mockReplace).not.toHaveBeenCalledWith('/card/import');
   });
 
   it('does NOT redirect a signed-in user to welcome, even when first_launch is unset', async () => {

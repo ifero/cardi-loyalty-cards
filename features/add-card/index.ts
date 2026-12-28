@@ -9,6 +9,7 @@
 export { CardTypeSelectionScreen } from './screens/CardTypeSelectionScreen';
 export { BrandScannerScreen } from './screens/BrandScannerScreen';
 export { CardSetupScreen } from './screens/CardSetupScreen';
+export { default as CardImportScreen } from './screens/CardImportScreen';
 
 // Components
 export { BrandList } from './components/BrandList';
@@ -21,3 +22,6 @@ export { ScannerOverlay } from './components/ScannerOverlay';
 
 // Hooks
 export { useBrandSearch } from './hooks/useBrandSearch';
+export { useImportCard } from './hooks/useImportCard';
+// Utils
+export { redirectSystemPath, IMPORT_ROUTE } from './utils/share-intent';
