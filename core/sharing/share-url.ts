@@ -5,9 +5,7 @@ export const SHARE_BASE_URL = 'https://cardiapp.eu/card/';
 /** The custom-scheme link the app registers (Story 21.1's scheme `cardi`, Story 18.5). */
 export const IMPORT_SCHEME_URL = 'cardi://card/import';
 
-export function buildShareUrl(token: string): string {
-  return `${SHARE_BASE_URL}#${token}`;
-}
+export const buildShareUrl = (token: string): string => `${SHARE_BASE_URL}#${token}`;
 
 /**
  * The token carried in either link form the app accepts (Story 18.5) — the HTTPS share link

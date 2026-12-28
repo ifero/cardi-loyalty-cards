@@ -24,15 +24,15 @@ const TABLE = (() => {
 })();
 
 /** CRC-32 of `value`'s ASCII bytes (the base64url alphabet is ASCII only). */
-export function crc32(value: string): number {
+export const crc32 = (value: string): number => {
   let crc = 0xffffffff;
   for (let index = 0; index < value.length; index += 1) {
     crc = (TABLE[(crc ^ value.charCodeAt(index)) & 0xff] ?? 0) ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
-}
+};
 
 /** `crc32(value)` as 8 lowercase hex characters — the form the share token carries. */
-export function crc32Hex(value: string): string {
+export const crc32Hex = (value: string): string => {
   return crc32(value).toString(16).padStart(8, '0');
-}
+};

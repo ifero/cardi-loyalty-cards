@@ -52,7 +52,7 @@ const BASE64URL_VALUES = (() => {
   return values;
 })();
 
-function utf8Encode(value: string): number[] {
+const utf8Encode = (value: string): number[] => {
   const bytes: number[] = [];
   for (let index = 0; index < value.length; index += 1) {
     let code = value.charCodeAt(index);
@@ -81,10 +81,10 @@ function utf8Encode(value: string): number[] {
       );
   }
   return bytes;
-}
+};
 
 /** Strict UTF-8 decode: null on any invalid sequence (no replacement characters). */
-function utf8Decode(bytes: number[]): string | null {
+const utf8Decode = (bytes: number[]): string | null => {
   const chars: string[] = [];
   let index = 0;
   while (index < bytes.length) {
@@ -123,9 +123,9 @@ function utf8Decode(bytes: number[]): string | null {
     index += extra + 1;
   }
   return chars.join('');
-}
+};
 
-function base64UrlEncode(bytes: number[]): string {
+const base64UrlEncode = (bytes: number[]): string => {
   let out = '';
   for (let index = 0; index < bytes.length; index += 3) {
     const a = bytes[index] ?? 0;
@@ -137,10 +137,10 @@ function base64UrlEncode(bytes: number[]): string {
     if (c !== undefined) out += BASE64URL_ALPHABET[c & 63];
   }
   return out;
-}
+};
 
 /** RFC 4648 §5 base64url (no padding); null for any character or length it cannot decode. */
-function base64UrlDecode(value: string): number[] | null {
+const base64UrlDecode = (value: string): number[] | null => {
   if (!BASE64URL_PATTERN.test(value) || value.length % 4 === 1) return null;
   const bytes: number[] = [];
   for (let index = 0; index < value.length; index += 4) {
@@ -153,10 +153,10 @@ function base64UrlDecode(value: string): number[] | null {
     if (d !== undefined) bytes.push((((c ?? 0) & 3) << 6) | d);
   }
   return bytes;
-}
+};
 
 /** Encodes a share payload as its token: `base64url(JSON)` + `.` + 8-hex CRC-32. */
-export function encodeShareToken(payload: SharePayloadV1): string {
+export const encodeShareToken = (payload: SharePayloadV1): string => {
   const json = JSON.stringify({
     v: 1,
     n: payload.n,
@@ -167,10 +167,10 @@ export function encodeShareToken(payload: SharePayloadV1): string {
   });
   const encoded = base64UrlEncode(utf8Encode(json));
   return `${encoded}${TOKEN_SEPARATOR}${crc32Hex(encoded)}`;
-}
+};
 
 /** Decodes a share token. Never throws: every failure is a typed result. */
-export function decodeShareToken(token: string): ShareDecodeResult {
+export const decodeShareToken = (token: string): ShareDecodeResult => {
   const parts = token.split(TOKEN_SEPARATOR);
   if (parts.length !== 2) return { ok: false, reason: 'malformed-base64' };
   const [encoded = '', checksum = ''] = parts;
@@ -215,4 +215,4 @@ export function decodeShareToken(token: string): ShareDecodeResult {
     ok: true,
     payload: { v: 1, n: record.n, b: record.b, f: record.f, i: record.i, c: record.c }
   };
-}
+};

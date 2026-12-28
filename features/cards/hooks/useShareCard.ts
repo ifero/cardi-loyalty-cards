@@ -12,7 +12,7 @@ import { logger } from '@/core/utils/logger';
  * — iOS reads `url`, Android reads `message` only. A rejected share is logged and surfaces as
  * `cards.share.failedMessage`; dismissing the sheet is not an error.
  */
-export function useShareCard() {
+export const useShareCard = () => {
   const { t } = useTranslation();
   const [shareError, setShareError] = useState<string | null>(null);
 
@@ -40,4 +40,4 @@ export function useShareCard() {
   );
 
   return { shareCard, shareError };
-}
+};

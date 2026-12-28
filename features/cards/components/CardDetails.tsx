@@ -462,31 +462,34 @@ export const CardDetails: React.FC<CardDetailsProps> = ({
 
           {/* Share card (Story 18.4, design 18.3 §2.1): one row, the URL alone, with the permanent
               bearer-link footnote. It sits here — after the details, before Manage — so it is
-              visible without scrolling past Delete. */}
-          <View
-            style={styles.share}
-            testID="card-details-share-section"
-            onLayout={(event: LayoutChangeEvent) => setShareTop(event.nativeEvent.layout.y)}
-          >
-            {shareError ? (
-              <RequestErrorBanner message={shareError} testID="card-details-share-error" />
-            ) : null}
-            <SectionHeader title={t('cards.share.sectionTitle')} />
-            <Surface divided testID="card-details-share-rows">
-              <ActionRow
-                variant="plain"
-                showBottomBorder={false}
-                prefix={<Share2 size={24} strokeWidth={1.5} color={theme.textSecondary} />}
-                label={t('cards.share.shareAction')}
-                onPress={handleShareCard}
-                disabled={isDeleting}
-                testID="card-details-share-row"
-              />
-            </Surface>
-            <Text style={[styles.shareFootnote, { color: theme.textSecondary }]}>
-              {t('cards.share.bearerWarning')}
-            </Text>
-          </View>
+              visible without scrolling past Delete. A card saved without a number (Story 13.4) has
+              nothing to share: its link would open the public page's error card. */}
+          {card.barcode ? (
+            <View
+              style={styles.share}
+              testID="card-details-share-section"
+              onLayout={(event: LayoutChangeEvent) => setShareTop(event.nativeEvent.layout.y)}
+            >
+              {shareError ? (
+                <RequestErrorBanner message={shareError} testID="card-details-share-error" />
+              ) : null}
+              <SectionHeader title={t('cards.share.sectionTitle')} />
+              <Surface divided testID="card-details-share-rows">
+                <ActionRow
+                  variant="plain"
+                  showBottomBorder={false}
+                  prefix={<Share2 size={24} strokeWidth={1.5} color={theme.textSecondary} />}
+                  label={t('cards.share.shareAction')}
+                  onPress={handleShareCard}
+                  disabled={isDeleting}
+                  testID="card-details-share-row"
+                />
+              </Surface>
+              <Text style={[styles.shareFootnote, { color: theme.textSecondary }]}>
+                {t('cards.share.bearerWarning')}
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.manage} testID="card-details-manage-section">
             <SectionHeader title={t('cards.details.manageSection')} />
