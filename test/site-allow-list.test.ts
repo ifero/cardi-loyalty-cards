@@ -32,6 +32,7 @@ const envList = (name: string): string[] => {
 const SITE_FILES = envList('SITE_FILES');
 const SITE_OPTIONAL_FILES = envList('SITE_OPTIONAL_FILES');
 const SITE_TREES = envList('SITE_TREES');
+const SITE_OPTIONAL_TREES = envList('SITE_OPTIONAL_TREES');
 const SITE_TREE_EXCLUDE = envList('SITE_TREE_EXCLUDE');
 
 const listTree = (relative: string): string[] =>
@@ -48,9 +49,10 @@ const publishedSet = (): Set<string> => {
   const files = [...SITE_FILES, ...SITE_OPTIONAL_FILES].filter((f) =>
     fs.existsSync(path.join(repoRoot, 'docs', f))
   );
-  const treeFiles = SITE_TREES.flatMap(listTree).filter(
-    (p) => !SITE_TREE_EXCLUDE.includes(path.posix.basename(p))
-  );
+  const treeFiles = [...SITE_TREES, ...SITE_OPTIONAL_TREES]
+    .filter((tree) => fs.existsSync(path.join(repoRoot, 'docs', tree)))
+    .flatMap(listTree)
+    .filter((p) => !SITE_TREE_EXCLUDE.includes(path.posix.basename(p)));
   return new Set([...files, ...treeFiles]);
 };
 
@@ -118,6 +120,7 @@ const runStage = (mutate: (docs: string) => void = () => {}): string[] => {
         SITE_FILES: SITE_FILES.join(' '),
         SITE_OPTIONAL_FILES: SITE_OPTIONAL_FILES.join(' '),
         SITE_TREES: SITE_TREES.join(' '),
+        SITE_OPTIONAL_TREES: SITE_OPTIONAL_TREES.join(' '),
         SITE_TREE_EXCLUDE: SITE_TREE_EXCLUDE.join(' '),
         GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md')
       }
@@ -140,6 +143,7 @@ describe('public site allow-list (site-deploy.yml)', () => {
     expect(SITE_FILES).toEqual(['index.html', 'privacy-policy.html', 'style.css']);
     expect(SITE_OPTIONAL_FILES).toEqual(['.htaccess']);
     expect(SITE_TREES).toEqual(['assets']);
+    expect(SITE_OPTIONAL_TREES).toEqual(['card']);
     expect(SITE_TREE_EXCLUDE).toEqual(['README.md']);
   });
 
@@ -153,6 +157,7 @@ describe('public site allow-list (site-deploy.yml)', () => {
         ...SITE_FILES.map((f) => `docs/${f}`),
         ...SITE_OPTIONAL_FILES.map((f) => `docs/${f}`),
         ...SITE_TREES.map((t) => `docs/${t}/**`),
+        ...SITE_OPTIONAL_TREES.map((t) => `docs/${t}/**`),
         '.github/pages-redirect-stubs/**',
         '.github/workflows/site-deploy.yml'
       ].sort()
@@ -184,6 +189,8 @@ describe('public site allow-list (site-deploy.yml)', () => {
     expect(published).not.toContain('assets/screenshots/README.md');
     // The tree really is published, not silently empty.
     expect([...published].some((p) => p.startsWith('assets/'))).toBe(true);
+    expect([...published]).toContain('card/index.html');
+    expect([...published]).toContain('card/share-token.js');
   });
 
   it('stages exactly the allow-list when the workflow step runs', () => {
@@ -196,11 +203,19 @@ describe('public site allow-list (site-deploy.yml)', () => {
     ).toThrow();
   }, 30000);
 
+  it('stages a ref older than Story 18.8 without the optional card tree (rollback)', () => {
+    const staged = runStage((docs) => fs.rmSync(path.join(docs, 'card'), { recursive: true }));
+
+    expect(staged.some((p) => p.startsWith('card/'))).toBe(false);
+    expect(staged).toContain('index.html');
+    expect(staged).toContain('style.css');
+  }, 30000);
+
   it('fails the stage step when a required file is missing', () => {
     expect(() => runStage((docs) => fs.rmSync(path.join(docs, 'style.css')))).toThrow();
   }, 30000);
 
-  it.each(['index.html', 'privacy-policy.html', 'style.css'])(
+  it.each(['index.html', 'privacy-policy.html', 'style.css', 'card/index.html'])(
     '%s links only to files on the allow-list',
     (file) => {
       const published = publishedSet();

@@ -1,0 +1,226 @@
+/* Story 18.8: the public share page (docs/card/index.html).
+   Everything colour-related comes from docs/style.css's variables; the one deliberate
+   exception is the barcode panel, which stays white with black bars in both themes so the
+   code remains scannable (design 18.3 §2.9). */
+
+.card-page {
+  width: min(36rem, calc(100vw - (var(--spacing-page) * 2)));
+}
+
+.card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 0 0.5rem;
+}
+
+.share-card {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.share-card[hidden],
+.share-actions[hidden],
+.share-barcode-block[hidden],
+.share-unknown-block[hidden],
+.share-color[hidden] {
+  display: none;
+}
+
+.share-identity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.share-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 999px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.share-identity-copy {
+  min-width: 0;
+}
+
+.share-name {
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 1.75rem);
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.share-color {
+  margin: 0.2rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.share-barcode-block,
+.share-unknown-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.25rem;
+}
+
+/* Fixed white and true black in both colour schemes: a barcode has to scan. */
+.share-barcode-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+
+.share-barcode-panel canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.share-format {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.share-number {
+  display: block;
+  margin: 0.25rem 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  word-break: break-all;
+  /* One tap selects the whole number to type at the till (design §6). */
+  user-select: all;
+}
+
+.share-number-large {
+  margin-top: 0;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.share-hint {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.share-bearer {
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.share-error-card {
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.share-error-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
+
+.share-error-title {
+  margin: 0;
+  font-size: clamp(1.25rem, 3.5vw, 1.5rem);
+  line-height: 1.25;
+}
+
+.share-error-body {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.share-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  text-align: center;
+  transition:
+    transform 120ms ease,
+    filter 120ms ease;
+}
+
+.share-button:active {
+  transform: scale(0.98);
+}
+
+.share-button:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* Light #1967d2 (5.37:1 with white), dark #1a73e8 (4.51:1 with white). */
+.share-open-button {
+  width: 100%;
+  background: var(--color-primary-strong);
+  color: var(--color-text-inverse);
+}
+
+.share-button-secondary {
+  margin-top: 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-background-subtle);
+  color: var(--color-text);
+}
+
+.share-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.card-footer {
+  justify-content: center;
+  padding-top: 0;
+}
+
+.card-footer .footer-link {
+  justify-content: center;
+  text-align: center;
+}
+
+@media (max-width: 40rem) {
+  .share-badges .store-link img {
+    width: 9rem;
+  }
+}
