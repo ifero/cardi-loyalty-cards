@@ -178,7 +178,7 @@
           "android": {
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
-            "enableMinifyInReleaseBuilds": false
+            "enableMinifyInReleaseBuilds": true
           }
         }
       ],
@@ -188,7 +188,13 @@
         {
           "organization": "andrea-pacino",
           "project": "react-native",
-          "url": "https://de.sentry.io/"
+          "url": "https://de.sentry.io/",
+          "experimental_android": {
+            "enableAndroidGradlePlugin": true,
+            "uploadNativeSymbols": false,
+            "autoUploadNativeSymbols": false,
+            "includeNativeSources": false
+          }
         }
       ],
       [

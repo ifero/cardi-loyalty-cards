@@ -192,8 +192,15 @@ describe('Android SDK levels', () => {
     (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
   ) as [string, { android?: Record<string, number | boolean> }] | undefined;
 
-  it('keeps R8 off in phone release builds: SDK 58 turns it on, and no mapping is uploaded (docs/cicd.md)', () => {
-    expect(buildProperties?.[1].android).toMatchObject({ enableMinifyInReleaseBuilds: false });
+  it('obfuscates phone release builds and uploads the R8 mapping that makes their crashes readable', () => {
+    expect(buildProperties?.[1].android).toMatchObject({ enableMinifyInReleaseBuilds: true });
+    const sentry = (appJson.expo.plugins as unknown[]).find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === '@sentry/react-native'
+    );
+    expect(sentry).toMatchObject([
+      '@sentry/react-native',
+      { experimental_android: { enableAndroidGradlePlugin: true } }
+    ]);
   });
 
   it('targets API 36 (Play, 2026) and compiles against 37 (RN 0.88.2)', () => {
