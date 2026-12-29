@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["7KU8K25XK5.com.iferoporefi.myloyaltycards"],
+        "components": [{ "/": "/card/*" }]
+      }
+    ]
+  }
+}

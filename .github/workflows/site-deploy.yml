@@ -23,6 +23,8 @@ on:
       - 'docs/privacy-policy.html'
       - 'docs/style.css'
       - 'docs/.htaccess'
+      - 'docs/.well-known/apple-app-site-association'
+      - 'docs/.well-known/assetlinks.json'
       - 'docs/assets/**'
       - 'docs/card/**'
       - '.github/pages-redirect-stubs/**'
@@ -57,8 +59,10 @@ jobs:
       # Paths relative to `docs/`. Nothing else is ever published. test/site-allow-list.test.ts
       # pins these values; change them there in the same commit, deliberately.
       SITE_FILES: 'index.html privacy-policy.html style.css'
-      # Absent from refs older than Story 18.9, so a rollback to one keeps the live copy.
-      SITE_OPTIONAL_FILES: '.htaccess'
+      # Absent from older refs (.htaccess before Story 18.9, .well-known/ before 18.10), so a
+      # rollback to one keeps the live copy. .well-known/ is listed file by file, never mirrored:
+      # OVHcloud may keep its own files there.
+      SITE_OPTIONAL_FILES: '.htaccess .well-known/apple-app-site-association .well-known/assetlinks.json'
       # Whole trees, minus files named in SITE_TREE_EXCLUDE.
       SITE_TREES: 'assets'
       # Trees that may be absent at an older ref (rollback): staged and mirrored when present,
@@ -102,7 +106,7 @@ jobs:
             cp "$src/$f" "_site/$f"
           done
           for f in $SITE_OPTIONAL_FILES; do
-            if [ -f "$src/$f" ]; then no_symlink "$src/$f"; cp "$src/$f" "_site/$f"
+            if [ -f "$src/$f" ]; then no_symlink "$src/$(dirname "$f")"; no_symlink "$src/$f"; mkdir -p "_site/$(dirname "$f")"; cp "$src/$f" "_site/$f"
             else echo "::notice::docs/$f is absent at this ref; the live copy is left in place."; fi
           done
 
@@ -181,6 +185,7 @@ jobs:
               [ -f "_site/$f" ] || continue
               case "$f" in
                 *.html) pages+=("$f") ;;
+                */*) echo "mkdir -p -f \"$(dirname "$f")\""; echo "put \"_site/$f\" -o \"$f\"" ;;
                 *) echo "put \"_site/$f\" -o \"$f\"" ;;
               esac
             done
@@ -212,6 +217,20 @@ jobs:
               { echo "::error::${SITE_URL}/card/ differs from docs/card/index.html"; exit 1; }
             echo "OK  ${SITE_URL}/card/"
           fi
+
+          # Universal links and App Links (Story 18.10): Apple and Android refuse a redirect or a
+          # wrong content type. `fetch` does not follow redirects, so a 301 shows up here as one.
+          for f in $SITE_OPTIONAL_FILES; do
+            case "$f" in .well-known/*) ;; *) continue ;; esac
+            [ -f "_site/$f" ] || continue
+            got="$(fetch "$SITE_URL/$f" -o "$RUNNER_TEMP/live" -w '%{http_code} %{content_type}')"
+            case "$got" in
+              '200 application/json' | '200 application/json;'*) ;;
+              *) echo "::error::$SITE_URL/$f answered '$got', expected '200 application/json'"; exit 1 ;;
+            esac
+            cmp "_site/$f" "$RUNNER_TEMP/live" || { echo "::error::$SITE_URL/$f differs from docs/$f"; exit 1; }
+            echo "OK  $SITE_URL/$f"
+          done
 
           # HTTP and www must 301 to the HTTPS apex (docs/.htaccess); the HTTPS apex must not redirect.
           expect_redirect() {

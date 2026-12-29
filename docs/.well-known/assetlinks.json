@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.iferoporefi.myloyaltycards",
+      "sha256_cert_fingerprints": [
+        "EA:DA:CC:6C:6E:ED:E8:CC:8C:ED:AC:33:84:7C:25:A6:C8:BA:D2:81:40:79:27:78:B9:36:8D:99:FC:7E:1E:07",
+        "B1:62:CA:53:5B:16:25:0D:E7:DF:F8:44:25:85:0E:EA:6E:63:66:50:03:0F:97:B5:BC:6D:4A:EC:52:33:9B:84",
+        "E9:6D:D2:15:07:53:BB:28:A8:56:77:55:D0:A3:4D:49:03:D7:5A:F5:3B:18:A0:CD:43:06:F4:E2:8B:6B:6D:8C"
+      ]
+    }
+  }
+]

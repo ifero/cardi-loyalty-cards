@@ -12,3 +12,8 @@ RewriteRule ^(.*)$ https://cardiapp.eu/$1 [R=301,L]
 # HTTP -> HTTPS on the apex
 RewriteCond %{SERVER_PORT} ^80$
 RewriteRule ^(.*)$ https://cardiapp.eu/$1 [R=301,L]
+
+# The AASA has no extension, so Apache cannot guess its type; Apple needs JSON (Story 18.10).
+<Files "apple-app-site-association">
+  ForceType application/json
+</Files>
