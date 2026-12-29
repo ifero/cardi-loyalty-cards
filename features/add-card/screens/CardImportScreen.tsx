@@ -75,12 +75,10 @@ const toAddCardInput = (card: ImportedCard): AddCardInput => ({
   brandId: card.brandId ?? undefined
 });
 
-const CardImportScreen = () => {
+const CardImport = ({ token }: { token: string | undefined }) => {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ token?: string | string[] }>();
-  const token = Array.isArray(params.token) ? params.token[0] : params.token;
 
   const { result, card, addCard, isSaving, saveError } = useImportCard(token);
   const brand = useBrandLogo(card?.brandId ?? null);
@@ -362,6 +360,17 @@ const CardImportScreen = () => {
       </BottomSheet>
     </View>
   );
+};
+
+/**
+ * Keyed by token: a link opened while this screen is showing only changes the route's params, so
+ * without the key the previous card's duplicate prompt and error banner would cover the new card.
+ */
+const CardImportScreen = () => {
+  const params = useLocalSearchParams<{ token?: string | string[] }>();
+  const token = Array.isArray(params.token) ? params.token[0] : params.token;
+
+  return <CardImport key={token} token={token} />;
 };
 
 const styles = StyleSheet.create({
