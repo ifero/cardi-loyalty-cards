@@ -2,7 +2,7 @@
 title: 'Public share page renders the barcode'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '81a581d862cdc0ef7b59a4c12597b178c2bf553e'
 route: 'dispatch'
 review_loop_iteration: 0
