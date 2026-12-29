@@ -86,7 +86,9 @@ jest.mock('@/features/cards/hooks/useEditCard', () => ({
   })
 }));
 
-type BackHandlerFn = () => boolean | null | undefined;
+type BackEvent = { type: string; timeStamp: number };
+type BackHandlerFn = (event: BackEvent) => boolean | undefined;
+const backEvent: BackEvent = { type: 'hardwareBackPress', timeStamp: 0 };
 
 const mockCard = {
   id: 'card-1',
@@ -310,7 +312,7 @@ describe('CardEditScreen', () => {
       render(<CardEditScreen />);
       await waitFor(() => expect(capturedBackHandler).toBeDefined());
 
-      expect(capturedBackHandler!()).toBe(false);
+      expect(capturedBackHandler!(backEvent)).toBe(false);
       expect(Alert.alert).not.toHaveBeenCalled();
     });
 
@@ -320,7 +322,7 @@ describe('CardEditScreen', () => {
 
       formProps().onDirtyChange(true);
 
-      expect(capturedBackHandler!()).toBe(true);
+      expect(capturedBackHandler!(backEvent)).toBe(true);
       expect(Alert.alert).toHaveBeenCalledTimes(1);
 
       // Invoke the "discard" button's onPress → navigates back.

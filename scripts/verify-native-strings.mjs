@@ -59,7 +59,7 @@ const EXPECTED_STRINGS = [
       'ExpoCameraView.kt'
     ),
     consumer: 'features/add-card/components/ScannerOverlay.tsx → classifyMountError',
-    strings: ['Camera component could not be rendered']
+    strings: ['Camera could not be started, it may be unavailable or in use by another app']
   }
 ];
 

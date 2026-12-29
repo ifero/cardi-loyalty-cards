@@ -8,7 +8,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  type TextInput,
+  type TextInputInstance,
   View
 } from 'react-native';
 
@@ -297,7 +297,7 @@ const VerifyEmailScreen = ({ purpose = 'signup' }: { purpose?: VerifyOtpPurpose 
   );
 
   const formRef = useRef<FormScreenHandle>(null);
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<TextInputInstance | null>(null);
   const isVerifyingRef = useRef(false);
 
   const [otpValue, setOtpValue] = useState('');

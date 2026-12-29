@@ -544,7 +544,9 @@ describe('CardList', () => {
 
       // The list keeps only the remainder; the rest lives on each tile wrapper, so
       // adjacent wrappers form a 16 pt gutter and the outer edges still total 16 pt.
-      const listContent = StyleSheet.flatten(global.mockFlashListState.contentContainerStyle) as {
+      const listContent = StyleSheet.flatten(
+        global.mockFlashListState.contentContainerStyle as never
+      ) as {
         paddingHorizontal?: number;
       };
       expect(listContent.paddingHorizontal).toBe(LIST_CONTENT_PADDING);
@@ -556,7 +558,9 @@ describe('CardList', () => {
       setupCards(twoCards);
       render(<CardList />);
 
-      expect(StyleSheet.flatten(global.mockFlashListState.contentContainerStyle)).toMatchObject({
+      expect(
+        StyleSheet.flatten(global.mockFlashListState.contentContainerStyle as never)
+      ).toMatchObject({
         paddingTop: 8,
         paddingBottom: mockBottomInset
       });
@@ -569,7 +573,7 @@ describe('CardList', () => {
       // Required companion to the listContent padding change: the header lives in the
       // same padded container as the tiles but has no tileWrapper of its own, so it
       // needs the wrapper's share of the margin or it widens to 8 pt.
-      const header = StyleSheet.flatten(global.mockFlashListState.listHeaderStyle) as {
+      const header = StyleSheet.flatten(global.mockFlashListState.listHeaderStyle as never) as {
         paddingHorizontal?: number;
         marginBottom?: number;
       };

@@ -105,6 +105,9 @@ targets/watch/generated.entitlements
 # WatchOS widget (targets/watch-widget — generated brand-logo catalog is tracked)
 targets/watch-widget/Generated/*
 !targets/watch-widget/Generated/BrandLogoCatalog.generated.swift
+# @bacons/apple-targets v5 writes generated entitlements to ios/.targets/<productName>/
+# (Story 16.19); the source-dir copy is stale and must not be tracked.
+targets/watch-widget/generated.entitlements
 
 # WatchOS build artifacts (watch-ios/ — only Scripts/, Tests/, UITests/ are source)
 watch-ios/.derivedData/

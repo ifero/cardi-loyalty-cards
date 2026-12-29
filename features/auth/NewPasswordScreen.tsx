@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, StyleSheet, type TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, type TextInputInstance, View } from 'react-native';
 
 import { PASSWORD_MIN_LENGTH, isValidPassword } from '@/core/auth/validation';
 
@@ -51,8 +51,8 @@ const NewPasswordScreen = () => {
   const isSettingsChangePassword = origin === 'change-password';
 
   const formRef = useRef<FormScreenHandle>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

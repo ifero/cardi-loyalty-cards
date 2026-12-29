@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, type TextInput } from 'react-native';
+import { Keyboard, type TextInputInstance } from 'react-native';
 
 import { isValidEmail } from '@/core/auth/validation';
 
@@ -25,7 +25,7 @@ const ForgotPasswordScreen = () => {
   const onBack = useStackBack();
 
   const formRef = useRef<FormScreenHandle>(null);
-  const emailRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
 
   const [email, setEmail] = useState('');
   // The error appears at the first press of Send Reset Code, then follows the typing.

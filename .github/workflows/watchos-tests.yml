@@ -143,15 +143,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/yarn
-          key: ${{ runner.os }}-yarn-sdk55-${{ hashFiles('**/yarn.lock') }}
+          key: ${{ runner.os }}-yarn-sdk58-${{ hashFiles('**/yarn.lock') }}
           restore-keys: |
-            ${{ runner.os }}-yarn-sdk55-
+            ${{ runner.os }}-yarn-sdk58-
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
       - name: Run watchOS catalogue generation tests (Jest)
-        run: npx jest --testPathPattern='targets/watch/__tests__' --testPathIgnorePatterns='/node_modules/' --no-coverage
+        run: npx jest --testPathPatterns='targets/watch/__tests__' --testPathIgnorePatterns='/node_modules/' --no-coverage
         env:
           CI: true
 

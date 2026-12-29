@@ -2,7 +2,8 @@
 title: 'SDK 58 CI and on-device release validation'
 type: 'chore'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'c7a27788c35ee04c6fe3fdf34aba4dfcad8303f9'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -59,12 +60,12 @@ context:
 
 **Execution:**
 
-- [ ] `ci-quality-gates.yml:59-61`, `watchos-tests.yml:146-148`, `chromatic.yml:93-95` -- `sdk55` → `sdk58`.
-- [ ] `scripts/ensure-expo-sqlite-vendor-files.mjs` -- confirm expo-sqlite ~58.0.20 layout in a clean install; update if moved.
-- [ ] `app.json:181-182` -- `compileSdkVersion` 37, `targetSdkVersion` 36.
-- [ ] `fastlane/Fastfile` -- `yarn test:fastlane`, prebuild, `bundle exec fastlane ios adhoc`; three identities signed.
-- [ ] Real iOS release build (Hermes v1 + 16-16 polyfill) -- exercise `Intl.RelativeTimeFormat`/`PluralRules`, record output; document `useHermesV1: false` in `docs/cicd.md`.
-- [ ] Android release build + RC pass -- record `dumpsys meminfo` PSS/delta; check watch + complication, scanner, offline cold start, sync, OTA, Sentry symbolication, edge-to-edge.
+- [x] `ci-quality-gates.yml:59-61`, `watchos-tests.yml:146-148`, `chromatic.yml:93-95` -- `sdk55` → `sdk58`.
+- [x] `scripts/ensure-expo-sqlite-vendor-files.mjs` -- confirm expo-sqlite ~58.0.20 layout in a clean install; update if moved. (Layout matches; nothing moved.)
+- [x] `app.json:181-182` -- `compileSdkVersion` 37, `targetSdkVersion` 36.
+- [ ] `fastlane/Fastfile` -- `yarn test:fastlane`, prebuild, `bundle exec fastlane ios adhoc`; three identities signed. (Ruby/bundler absent on this Linux host; CI's fastlane gate runs on the PR; `fastlane ios adhoc` needs a Mac.)
+- [ ] Real iOS release build (Hermes v1 + 16-16 polyfill) -- exercise `Intl.RelativeTimeFormat`/`PluralRules`, record output; document `useHermesV1: false` in `docs/cicd.md`. (Docs done; the on-device run needs a Mac/device.)
+- [ ] Android release build + RC pass -- record `dumpsys meminfo` PSS/delta; check watch + complication, scanner, offline cold start, sync, OTA, Sentry symbolication, edge-to-edge. (Needs devices; 18-10 skipped by ifero, so the final tree carries no universal links.)
 
 **Acceptance Criteria:**
 
@@ -77,7 +78,33 @@ context:
 
 ## Implementation Notes
 
-- expo-sqlite 58.0.20 layout matches; the script exits 0 early if dirs vanish (`:16-17`), so assert files. RN 0.88.2 min iOS 15.1; Xcode 26.4+; Node 24.x meets 24.3.
+### What changed
+
+- `.github/workflows/ci-quality-gates.yml`, `watchos-tests.yml`, `chromatic.yml` — yarn cache keys and restore-keys `yarn-sdk55-` → `yarn-sdk58-` (all three move together; no `sdk55` left in `.github/workflows/`).
+- `app.json` — `android.buildProperties`: `compileSdkVersion` 36 → 37, `targetSdkVersion` stays 36. Verified after `expo prebuild --platform android`: `android/gradle.properties` carries `android.compileSdkVersion=37` / `android.targetSdkVersion=36`.
+- `docs/cicd.md` — new **Hermes (JS engine)** section: SDK 58 defaults to Hermes v1, the 16-16 polyfill covers `Intl`, and the documented (unused) rollback lever: `expo-build-properties` `useHermesV1: false` on iOS and Android + `buildReactNativeFromSource: true` + `"resolutions": { "hermes-compiler": "0.15.0" }`, read at `expo-build-properties/build/pluginConfig.js:614-631` (which throws if either prerequisite is missing).
+- `scripts/ensure-expo-sqlite-vendor-files.mjs` — unchanged: expo-sqlite 58.0.20 still ships `vendor/sqlite3/{sqlite3.c,sqlite3.h}` and `ios/`; after a clean `yarn install` both `node_modules/expo-sqlite/ios/sqlite3.c` and `sqlite3.h` exist.
+- `test/store-platform-requirements.test.ts` — the Android SDK-level test now expects `compileSdkVersion: 37` with `targetSdkVersion: 36` (was 36/36); title updated accordingly.
+
+### Evidence
+
+- `npx expo install --check` → `Dependencies are up to date`.
+- `yarn typecheck`, `yarn lint`, `yarn format:check` → exit 0.
+- `yarn test` → 238 suites / 4996 tests passed.
+- `CI=1 npx expo prebuild --clean --platform android --no-install` → exit 0, gradle properties as above.
+- `yarn test:fastlane` → **not runnable on this host** (`bundle: not found`; no Ruby toolchain here); the CI quality-gates check runs the fastlane helpers on the PR.
+
+### Review loops
+
+- **Code review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — cache salts `sdk58` in all three workflows, `compileSdkVersion 37`/`targetSdkVersion 36` plus the updated pin test, the Hermes section checked against the installed `expo-build-properties` (`pluginConfig.js:614-632`), expo-sqlite layout confirmed, pending items recorded. Code review loop converged; QA review loop round 1 launched.
+- **QA review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — every matrix row and AC mapped to evidence (no `sdk55` in workflows, the three cache keys use `yarn-sdk58-`, expo-sqlite postinstall script restores the two files and exits 0, the SDK-level pin test fails on reversion, `check:native-patches` and prettier clean); the Mac/device items and the 18-10 skip remain recorded pending. Both loops converged.
+
+### Pending (needs a Mac / devices / CI)
+
+- `fastlane ios adhoc` with three signed identities (`app`, `.watch`, `.watch.widget`, `CODE_SIGN_ENTITLEMENTS` under `ios/.targets/`) — Mac + match repo.
+- Real iOS Hermes v1 release build: exercise `Intl.RelativeTimeFormat` / `PluralRules` (`it` `format(-5, 'minute')` → `5 minuti fa`).
+- Android release build: `dumpsys meminfo` PSS/delta (Reanimated + Hermes v1), plus the on-device RC checklist (watch + complication, scanner, offline cold start, sync, OTA, Sentry symbolication, edge-to-edge).
+- **18-10 skipped:** ifero said "Salta 18_10" (2026-12-27), so the final tree carries no universal-links/App-Links entitlement and no `.well-known/` files; the final-tree RC pass runs without them.
 
 ## Spec Change Log
 

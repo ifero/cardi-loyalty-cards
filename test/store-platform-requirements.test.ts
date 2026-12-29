@@ -190,11 +190,28 @@ describe.each(['watch', 'watch-widget'])('watchOS target %s', (target) => {
 describe('Android SDK levels', () => {
   const buildProperties = (appJson.expo.plugins as unknown[]).find(
     (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
-  ) as [string, { android?: Record<string, number> }] | undefined;
+  ) as [string, { android?: Record<string, number | boolean | string> }] | undefined;
 
-  it('pins the phone app to compile and target API 36 (Play, 2026)', () => {
+  it('obfuscates phone release builds and uploads the R8 mapping that makes their crashes readable', () => {
     expect(buildProperties?.[1].android).toMatchObject({
-      compileSdkVersion: 36,
+      enableMinifyInReleaseBuilds: true,
+      // `useImageScan` compares Expo error codes, which come from these class names.
+      extraProguardRules: expect.stringContaining(
+        '-keepnames class * extends expo.modules.kotlin.exception.CodedException'
+      )
+    });
+    const sentry = (appJson.expo.plugins as unknown[]).find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === '@sentry/react-native'
+    );
+    expect(sentry).toMatchObject([
+      '@sentry/react-native',
+      { experimental_android: { enableAndroidGradlePlugin: true } }
+    ]);
+  });
+
+  it('targets API 36 (Play, 2026) and compiles against 37 (RN 0.88.2)', () => {
+    expect(buildProperties?.[1].android).toMatchObject({
+      compileSdkVersion: 37,
       targetSdkVersion: 36
     });
   });

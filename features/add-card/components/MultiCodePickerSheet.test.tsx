@@ -72,7 +72,7 @@ const sampleCodes: DetectedCode[] = [
 ];
 
 const styleOf = (element: { props: { style?: unknown } }) =>
-  StyleSheet.flatten(element.props.style) as Record<string, unknown>;
+  StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
 
 describe('MultiCodePickerSheet', () => {
   const defaultProps = {

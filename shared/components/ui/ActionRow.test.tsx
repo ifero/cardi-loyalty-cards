@@ -28,7 +28,7 @@ const renderRow = (props: Partial<RowProps> = {}, scheme: Scheme = 'light') =>
 const flat = (testID: string) =>
   StyleSheet.flatten(screen.getByTestId(testID).props.style) as Record<string, unknown>;
 
-const flatStyle = (node: { props: { style: unknown } }) =>
+const flatStyle = (node: { props: { style?: unknown } }) =>
   StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
 /** A host node of the rendered tree, as `toJSON` gives it. */

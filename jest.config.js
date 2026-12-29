@@ -4,10 +4,10 @@
  */
 
 module.exports = {
-  preset: 'react-native',
+  preset: '@react-native/jest-preset',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   transformIgnorePatterns: [
-    'node_modules/(?!(react-native|@react-native|react-native-unistyles|react-native-nitro-modules|react-native-edge-to-edge|expo|expo-asset|expo-constants|expo-file-system|expo-font|expo-linking|expo-sqlite|@expo|expo-modules-core|expo-haptics|expo-status-bar|burnt|zod|@hookform|react-hook-form|@react-native-picker)/)'
+    'node_modules/(?!(react-native|@react-native|react-native-unistyles|react-native-nitro-modules|react-native-edge-to-edge|expo|expo-asset|expo-constants|expo-file-system|expo-font|expo-linking|expo-sqlite|@expo|expo-modules-core|expo-haptics|expo-status-bar|burnt|zod|@hookform|react-hook-form|@react-native-picker|@formatjs)/)'
   ],
   // ORDER IS SIGNIFICANT. Jest applies only the FIRST pattern that matches a
   // request, so `\.svg$` MUST precede the `^@/` alias. With the alias first, an
@@ -25,11 +25,17 @@ module.exports = {
     '^@bwip-js/react-native$': '<rootDir>/__mocks__/@bwip-js/react-native.js',
     // Story 22.2: the app imports each lucide icon from its own module
     // (`lucide-react-native/icons/<name>`). The package's `exports` map sends the
-    // jsdom environment's `browser` condition to an ESM `.mjs` file, which Jest
-    // cannot parse untransformed; this points it at the CommonJS build of the same
-    // icon, published alongside, so tests render the real icon.
+    // `react-native` condition (the preset's `customExportConditions`) to an ESM
+    // `.mjs` file, which Jest cannot parse untransformed; this points it at the
+    // CommonJS build of the same icon, published alongside, so tests render the real
+    // icon.
     '^lucide-react-native/icons/(.*)$':
-      '<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js'
+      '<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
+    // Expo SDK 58's expo-asset (via expo-status-bar) imports this exports-only subpath of
+    // react-native; the preset's generic `^react-native($|/.*)` mapper rewrites it to a file
+    // path that does not exist. Our entries are consulted before the preset's.
+    '^react-native/unstable-internals-do-not-use$':
+      '<rootDir>/node_modules/react-native/src/unstable-internals-do-not-use.js'
   },
   testMatch: ['**/*.test.[jt]s?(x)'],
   // Nested Claude Code worktrees (.claude/worktrees/*) are full repo copies. Left
@@ -71,7 +77,7 @@ module.exports = {
     }
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
-  testEnvironment: 'jsdom',
+
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': ['babel-jest', { configFile: './babel.config.test.js' }]
   }

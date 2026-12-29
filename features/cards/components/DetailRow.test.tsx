@@ -26,7 +26,7 @@ const renderRow = (props: Partial<RowProps> = {}, scheme: Scheme = 'light') =>
     </StoryDecorator>
   );
 
-const flat = (element: { props: { style: unknown } }) =>
+const flat = (element: { props: { style?: unknown } }) =>
   StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
 
 describe('DetailRow', () => {

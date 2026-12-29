@@ -52,27 +52,30 @@ export function resolveAndroidVersionCode(
  *    the shared scheme, the Xcode target and `PRODUCT_NAME` — which takes
  *    `IOSConfig.XcodeUtils.sanitizedName()`:
  *
- *      name.replace(/[\W_]+/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+ *      name.replace(/[^\p{L}\p{N}]+/gu, '').normalize('NFKD').replace(/\p{M}+/gu, '')
+ *      → slugify(...) → toAsciiIdentifier(...)   (@expo/config-plugins 58.0.15)
  *
  * That pipeline is *designed* to fold an accented letter down to its base
- * letter — the `NFD` decomposition plus the combining-mark strip exist for no
- * other reason. But it strips `\W` **first**, and a precomposed `ì` (U+00EC) is
- * `\W`, so the whole character is deleted before the fold ever sees it:
- * `'Cardì'` sanitises to `'Card'`, losing the letter and not just the accent.
- * Verified against @expo/config-plugins 55.0.8.
+ * letter — the `NFKD` decomposition plus the combining-mark strip exist for no
+ * other reason. In @expo/config-plugins 58 its first strip is Unicode-aware
+ * (`[^\p{L}\p{N}]`), so precomposed `ì` (U+00EC) survives to the fold and both
+ * input forms sanitise to `'Cardi'`. (SDK 55 stripped `\W` **first**, and
+ * `ì` is `\W`, so the whole character was deleted before the fold: `'Card'`.)
+ * Verified against @expo/config-plugins 58.0.15.
  *
- * Supplying the name already decomposed (`i` + U+0300 COMBINING GRAVE ACCENT)
- * puts the base letter outside `\W`, so the strip removes only the combining
- * mark and the fold lands where it was always meant to: `'Cardi'`.
+ * The NFD form is kept for the runtime shape the tests pin
+ * (`Constants.expoConfig?.name` is decomposed, six UTF-16 units) — it is no
+ * longer load-bearing for the sanitiser.
  *
  * The label is unaffected. NFC and NFD are canonically equivalent and render
  * identically, so the home screen still reads `Cardì` on both platforms.
  *
- * ⚠️ **Delete this and the iOS project silently becomes `ios/Card.xcodeproj`**,
- * breaking every `ios/Cardi.xcodeproj` reference in `fastlane/Fastfile`,
- * `package.json` and `scripts/lib/watch-xcodebuild.sh` — and nothing else goes
- * red, because the name a user sees is identical either way. `app.config.test.ts`
- * guards both halves against the real upstream sanitiser.
+ * On SDK 55 deleting the NFD step silently named the iOS project `ios/Card.xcodeproj`
+ * (breaking every `ios/Cardi.xcodeproj` reference in `fastlane/Fastfile`,
+ * `package.json` and `scripts/lib/watch-xcodebuild.sh`); SDK 58's sanitiser folds
+ * both forms to `Cardi`, so the step is now a pinned-shape choice rather than a
+ * fix. `app.config.test.ts` still guards both halves against the real upstream
+ * sanitiser.
  *
  * This is also why the user-visible iOS strings are literals rather than
  * `$(PRODUCT_NAME)`: `PRODUCT_NAME` is the *sanitised* name, so a permission

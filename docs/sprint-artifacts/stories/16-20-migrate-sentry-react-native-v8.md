@@ -2,7 +2,8 @@
 title: 'Migrate @sentry/react-native v7 → v8'
 type: 'chore'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'd21efcdd283cee427d95f30d7052bb8f6dfdfb73'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -57,11 +58,11 @@ context:
 
 **Execution:**
 
-- [ ] `package.json:72` -- `~8.28.1` + `yarn.lock`; `npx expo install --check`.
-- [ ] `metro.config.js` -- byte-compare v7/v8 `getSentryExpoConfig`; confirm no edit.
-- [ ] `app/_layout.tsx:616` -- gate `Sentry.wrap` on `!__DEV__`, comment #6514.
-- [ ] Release workflows -- keep env guard; verify `sentry.gradle.kts` and iOS phase.
-- [ ] Staging/release build with token -- symbolicated test-crash event; update `docs/cicd.md:372-416` if changed.
+- [x] `package.json:72` -- `~8.28.1` + `yarn.lock`; `npx expo install --check`.
+- [x] `metro.config.js` -- byte-compare v7/v8 `getSentryExpoConfig`; confirm no edit. (Not byte-identical in 8.28.1 — additive changes, call compatible; see notes.)
+- [x] `app/_layout.tsx:616` -- gate `Sentry.wrap` on `!__DEV__`, comment #6514.
+- [x] Release workflows -- keep env guard; verify `sentry.gradle.kts` and iOS phase.
+- [ ] Staging/release build with token -- symbolicated test-crash event; update `docs/cicd.md:372-416` if changed. (needs CI/Mac; `docs/cicd.md` updated for `sentry.gradle.kts`)
 
 **Acceptance Criteria:**
 
@@ -73,7 +74,36 @@ context:
 
 ## Implementation Notes
 
-- v8.28.1: `metro.js` re-exports `dist/js/tools/metroconfig`; ships `sentry.gradle` and `.kts`; `withSentryAndroid.js` migrates the reference and accepts `disableAutoUpload`; kts expects `sentry-android-core 8.57.0`. SDK 58 pin: `expo@58.1.5/bundledNativeModules.json`; #6514 open.
+### What changed
+
+- `package.json` + `yarn.lock` — `@sentry/react-native` `~7.11.0` → `~8.28.1` (8.28.1 installed). No `expo.install.exclude` entry added; `npx expo install --check` → `Dependencies are up to date`.
+- `app/_layout.tsx` — `export default __DEV__ ? RootLayout : Sentry.wrap(RootLayout);` with a #6514 comment (Fast Refresh remount on RN 0.85+/React 19.2); `initSentry()` already sets `enabled: !__DEV__` (`core/observability/sentry.ts:271`).
+- `docs/cicd.md` — the Android `adhoc` row now names the plugin's `sentry.gradle.kts` (v8 ships the Kotlin DSL; `withSentryAndroid` writes the `apply from` for it).
+- `metro.config.js` — untouched.
+
+### metro.config.js comparison (corrects the refinement note)
+
+The spec's Implementation Notes say v7/v8 `getSentryExpoConfig` is byte-identical. That held for 8.20.0; against the installed 8.28.1 the tarballs differ (`dist/js/tools/metroconfig.js` and `.d.ts`): 8.28.1 adds `checkSentryExpoNativeProject(projectRoot)`, `withSentryFeedbackResolver`, `withSentryExcludeServerOnlyResolver`, `optionsFile`, `autoWrapExpoRouterErrorBoundary`, and extra `annotateReactComponents` options — all additive and defaulted. `getSentryExpoConfig(projectRoot, options)` keeps its signature and the default call behaves as before, so `metro.config.js` needs no change (verified: `require('@sentry/react-native/metro')` re-exports `dist/js/tools/metroconfig`, which exports `getSentryExpoConfig`).
+
+### Native wiring verified by prebuild (Linux host)
+
+- `CI=1 npx expo prebuild --clean --platform android --no-install` → exit 0; `android/app/build.gradle:84` applies `sentry.gradle.kts`; `node_modules/@sentry/react-native/sentry.gradle.kts:61` honours `SENTRY_DISABLE_AUTO_UPLOAD` (`!= "true"`), so the release workflows' env guard still works.
+- `CI=1 npx expo prebuild --clean --platform ios --no-install` → exit 0; the bundle phase runs `scripts/sentry-xcode.sh` from the package.
+- Release workflows keep `SENTRY_DISABLE_AUTO_UPLOAD` (set from `SENTRY_AUTH_TOKEN` presence) — unchanged.
+
+### Evidence
+
+- `yarn typecheck`, `yarn lint`, `yarn format:check` → exit 0; `npx jest core/observability test/root-layout` → 7 suites / 81 tests; full `yarn test` → 4996 tests passed.
+
+### Review loops
+
+- **Code review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — pin matches `bundledNativeModules.json`, no exclude, `metro.config.js` untouched, `__DEV__` gate + #6514 comment in place, native wiring (`sentry.gradle.kts`, `sentry-xcode.sh`, env guard) verified, `docs/cicd.md` accurate. Code review loop converged; QA review loop round 1 launched.
+- **QA review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — every I/O-matrix row and AC mapped to its evidence (expo install --check, prebuild-applied `sentry.gradle.kts`/`sentry-xcode.sh`, env-guard checks, jest subsets, full suite); symbolicated-event and Fast Refresh checks remain pending CI/Mac/device as recorded. Both loops converged.
+
+### Pending
+
+- Staging/release build with `SENTRY_AUTH_TOKEN` and a symbolicated test-crash event in `andrea-pacino/react-native`: needs CI/Mac; not runnable on this Linux host.
+- Dev Fast Refresh state survival (#6514) is a device/Metro check: pending a Mac/device.
 
 ## Spec Change Log
 

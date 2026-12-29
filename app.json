@@ -7,11 +7,9 @@
     "icon": "./assets/icon.png",
     "scheme": "cardi",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.iferoporefi.myloyaltycards",
-      "minimumOsVersion": "18.0",
       "appleTeamId": "7KU8K25XK5",
       "infoPlist": {
         "CFBundleName": "Cardì",
@@ -178,18 +176,25 @@
             "deploymentTarget": "18.0"
           },
           "android": {
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "# Expo derives JS error codes (ERR_...) from these class names.\n-keepnames class * extends expo.modules.kotlin.exception.CodedException"
           }
         }
       ],
       "expo-localization",
+      "./plugins/with-sentry-android-privacy",
       [
         "@sentry/react-native",
         {
           "organization": "andrea-pacino",
           "project": "react-native",
-          "url": "https://de.sentry.io/"
+          "url": "https://de.sentry.io/",
+          "experimental_android": {
+            "enableAndroidGradlePlugin": true,
+            "uploadNativeSymbols": false
+          }
         }
       ],
       [

@@ -491,7 +491,7 @@ describe('BottomSheet', () => {
     it('pads its body 16 at the top, and lets it shrink', () => {
       renderSheet();
       let body = screen.getByText('Theme').parent;
-      while (body && body.type !== 'View') {
+      while (body && (body.type as unknown) !== 'View') {
         body = body.parent;
       }
       expect(StyleSheet.flatten(body?.props.style)).toMatchObject({

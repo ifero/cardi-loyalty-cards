@@ -240,11 +240,11 @@ export const CardDetailHeaderTitle = ({
 
 const styles = StyleSheet.create({
   background: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     pointerEvents: 'none'
   },
   layer: {
-    ...StyleSheet.absoluteFillObject
+    ...StyleSheet.absoluteFill
   },
   hairline: {
     position: 'absolute',
