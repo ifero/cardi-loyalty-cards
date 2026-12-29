@@ -1,0 +1,93 @@
+# Supabase Edge Functions deploy
+#
+# Deploys every function under `supabase/functions/` to the production project, with the
+# per-function settings in `supabase/config.toml` (`verify_jwt`, import maps, entrypoints).
+#
+# WHY THIS EXISTS. `delete-account` was deployed once by hand and never again. When the project
+# moved to ES256 session tokens, the gateway's `verify_jwt` check started rejecting every call
+# (401 UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM) and account deletion was broken in production
+# until someone read the function logs. The setting that fixes it lives in `config.toml`, and a
+# setting in a file only helps if something applies it.
+#
+# ⚠️ FUNCTIONS ONLY. This never runs `supabase config push` or `supabase db push`: the rest of
+# `config.toml` describes the LOCAL stack (ports, auth defaults), and pushing it would overwrite
+# production auth settings. Migrations are not applied either.
+#
+# TRIGGER = what a deploy reads: `supabase/config.toml` and `supabase/functions/**` (the shared
+# `_shared/` modules included). Migrations and the rest of `supabase/` do not deploy anything.
+
+name: Supabase Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/config.toml'
+      - 'supabase/functions/**'
+
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+# One deploy at a time, never cancelled midway: the later run deploys the later commit.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Edge Functions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Not a secret: it is the host name in EXPO_PUBLIC_SUPABASE_URL, shipped in every build.
+      SUPABASE_PROJECT_REF: fiicuasnvkmoobbuhyyd
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+    steps:
+      # Only main's functions may reach production.
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Supabase Deploy runs only from main (got $GITHUB_REF)."
+          exit 1
+
+      - name: Require the access token
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] ||
+            { echo "::error::The SUPABASE_ACCESS_TOKEN secret is not set. See docs/cicd.md, 'Supabase Deploy'."; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The version `yarn supabase:functions:deploy` resolves locally (package.json, yarn.lock).
+      - name: Install the Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.98.0
+
+      # No function name: every function in supabase/functions/. `--use-api` bundles server-side,
+      # so the runner needs no Docker image pull. No `--prune`: a function missing from the repo
+      # is left alone, never deleted.
+      - name: Deploy the functions
+        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api
+
+      - name: List what is deployed
+        run: supabase functions list --project-ref "$SUPABASE_PROJECT_REF"
+
+      # The gateway must let the request through to the function, which then refuses it itself
+      # for want of a token. A gateway refusal means verify_jwt is back on.
+      - name: Check that delete-account answers
+        run: |
+          set -euo pipefail
+          body="$(curl -sS --retry 3 --retry-delay 5 --max-time 30 -X POST \
+            "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/delete-account")"
+          echo "$body"
+          echo "$body" | grep -q 'Missing auth token' ||
+            { echo "::error::delete-account did not answer for itself; the gateway may be rejecting calls again."; exit 1; }

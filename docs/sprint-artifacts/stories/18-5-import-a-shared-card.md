@@ -2,7 +2,7 @@
 title: 'Import a shared card'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '6522b95a3a904b078ed8cbd4f51c4aadde9b5336'
 route: 'dispatch'
 review_loop_iteration: 0
