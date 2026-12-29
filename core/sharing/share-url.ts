@@ -16,10 +16,12 @@ export const tokenFromShareLink = (url: string): string | null => {
   const hashIndex = url.indexOf('#');
   if (hashIndex < 0) return null;
   const before = url.slice(0, hashIndex);
+  // Another app may add tracking parameters to a link it forwards (Story 18.10).
+  const page = before.split('?')[0];
   const token = url.slice(hashIndex + 1);
   if (!token) return null;
 
-  const isHttps = before === SHARE_BASE_URL || before === SHARE_BASE_URL.slice(0, -1);
+  const isHttps = page === SHARE_BASE_URL || page === SHARE_BASE_URL.slice(0, -1);
   const isScheme =
     before === IMPORT_SCHEME_URL ||
     before === `${IMPORT_SCHEME_URL}/` ||

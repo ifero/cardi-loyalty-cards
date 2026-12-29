@@ -24,8 +24,26 @@ describe('redirectSystemPath (Story 18.5)', () => {
     );
   });
 
+  it('keeps the token of an HTTPS link that another app added parameters to', () => {
+    expect(
+      redirectSystemPath({ path: `https://cardiapp.eu/card/?fbclid=1#${token}`, initial: true })
+    ).toBe(`${IMPORT_ROUTE}?token=${encodeURIComponent(token)}`);
+  });
+
+  it.each(['', '#', '?fbclid=1', 'index.html'])(
+    'sends a share-page URL without a token (/card/%s) to the import screen',
+    (rest) => {
+      expect(redirectSystemPath({ path: `https://cardiapp.eu/card/${rest}`, initial: true })).toBe(
+        IMPORT_ROUTE
+      );
+    }
+  );
+
   it('passes any other URL through untouched', () => {
     expect(redirectSystemPath({ path: '/cards', initial: true })).toBe('/cards');
+    expect(redirectSystemPath({ path: 'https://cardiapp.eu/cards', initial: true })).toBe(
+      'https://cardiapp.eu/cards'
+    );
     expect(redirectSystemPath({ path: 'https://cardiapp.eu/', initial: true })).toBe(
       'https://cardiapp.eu/'
     );

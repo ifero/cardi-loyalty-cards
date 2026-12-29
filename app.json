@@ -11,6 +11,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.iferoporefi.myloyaltycards",
       "appleTeamId": "7KU8K25XK5",
+      "associatedDomains": ["applinks:cardiapp.eu"],
       "infoPlist": {
         "CFBundleName": "Cardì",
         "NSCameraUsageDescription": "Allow Cardì to access your camera to scan loyalty card barcodes",
@@ -105,7 +106,15 @@
         "monochromeImage": "./assets/adaptive-icon-monochrome.png",
         "backgroundColor": "#181824"
       },
-      "package": "com.iferoporefi.myloyaltycards"
+      "package": "com.iferoporefi.myloyaltycards",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "cardiapp.eu", "path": "/card/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "plugins": [
       "expo-router",
