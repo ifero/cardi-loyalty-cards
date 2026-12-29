@@ -2,7 +2,7 @@
 title: 'Universal links and Android App Links'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '3abb2a78b0d0b86b457cc3d46a6fd4f7f1a4f301'
 route: 'dispatch'
 review_loop_iteration: 0
