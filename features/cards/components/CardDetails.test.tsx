@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import Copy from 'lucide-react-native/icons/copy';
 import Lightbulb from 'lucide-react-native/icons/lightbulb';
 import Pencil from 'lucide-react-native/icons/pencil';
+import Share2 from 'lucide-react-native/icons/share-2';
 import SquarePen from 'lucide-react-native/icons/square-pen';
 import Sun from 'lucide-react-native/icons/sun';
 import Trash from 'lucide-react-native/icons/trash';
@@ -23,6 +24,7 @@ import {
   Dimensions,
   Modal,
   Platform,
+  Share,
   StyleSheet,
   View,
   type ModalProps
@@ -30,6 +32,7 @@ import {
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import type { LoyaltyCard } from '@/core/schemas';
+import { decodeShareToken } from '@/core/sharing';
 import { logger } from '@/core/utils/logger';
 
 import { ActionRow } from '@/shared/components/ui/ActionRow';
@@ -192,8 +195,9 @@ describe('CardDetails', () => {
 
   /**
    * Frame A's stack, in order: the hero, the card's name, then the barcode card — the first item
-   * below the name, so the barcode is on screen without scrolling — the bulb, the details card and
-   * MANAGE. Nothing else: no notes, no format row, no heading, no extra buttons.
+   * below the name, so the barcode is on screen without scrolling — the bulb, the details card,
+   * SHARE (Story 18.4) and MANAGE. Nothing else: no notes, no format row, no heading, no extra
+   * buttons.
    */
   describe('at rest: the frames’ stack', () => {
     it('opens on the hero, under the transparent bar, sharing the scroll offset', () => {
@@ -213,6 +217,7 @@ describe('CardDetails', () => {
         'card-details-barcode-preview',
         'card-details-brightness-toggle',
         'card-details-info-section',
+        'card-details-share-section',
         'card-details-manage-section'
       ];
       const [first, second] = React.Children.toArray(
@@ -249,15 +254,9 @@ describe('CardDetails', () => {
     it('adds nothing the frames ban', () => {
       renderDetails(mockCustomCard, { onToggleBrightness: jest.fn() });
 
-      for (const banned of [
-        /notes?/i,
-        /format/i,
-        /code ?128/i,
-        /card details/i,
-        /show barcode/i,
-        /share/i,
-        /card number/i
-      ]) {
+      // Story 18.4 adds the Share row and its bearer footnote ("...this card number..."), so
+      // `share` and `card number` are no longer banned; the frames still carry none of the rest.
+      for (const banned of [/notes?/i, /format/i, /code ?128/i, /card details/i, /show barcode/i]) {
         expect(screen.queryByText(banned)).toBeNull();
       }
       // No pencil, copy or trash glyph, in either icon family.
@@ -677,7 +676,8 @@ describe('CardDetails', () => {
   });
 
   describe('MANAGE', () => {
-    const rows = () => screen.UNSAFE_getAllByType(ActionRow);
+    const rows = () =>
+      within(screen.getByTestId('card-details-manage-section')).UNSAFE_getAllByType(ActionRow);
 
     it('heads two plain rows in a divided surface', () => {
       renderDetails();
@@ -757,6 +757,113 @@ describe('CardDetails', () => {
       expect(screen.getByTestId('card-details-delete-row').props.accessibilityState?.disabled).toBe(
         true
       );
+    });
+  });
+
+  describe('SHARE (Story 18.4)', () => {
+    const shareSection = () => screen.getByTestId('card-details-share-section');
+
+    it('heads one plain row with the share icon and the permanent bearer footnote', () => {
+      renderDetails();
+      const section = shareSection();
+
+      expect(within(section).getByRole('header', { name: 'Share' })).toBeTruthy();
+      const row = screen.getByTestId('card-details-share-row');
+      expect(row.props.accessibilityLabel).toBe('Share card');
+      expect(
+        within(section).getByText(
+          'Anyone with the link can see and use this card number. Share it only with people you trust.'
+        )
+      ).toBeTruthy();
+      expect(row.findByType(Share2)).toBeTruthy();
+    });
+
+    it('is absent for a card saved without a number: its link would only open an error page', () => {
+      renderDetails({ ...mockCustomCard, barcode: '' });
+      expect(screen.queryByTestId('card-details-share-section')).toBeNull();
+    });
+
+    it('opens the share sheet with the URL alone, carrying a branded card', async () => {
+      const shareSpy = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+      renderDetails(mockCatalogueCard);
+
+      fireEvent.press(screen.getByTestId('card-details-share-row'));
+
+      await waitFor(() => expect(shareSpy).toHaveBeenCalledTimes(1));
+      const arg = shareSpy.mock.calls[0]![0] as { url?: string };
+      expect(Object.keys(arg)).toEqual(['url']);
+      expect(arg.url).toMatch(/^https:\/\/cardiapp\.eu\/card\/#/);
+      expect(decodeShareToken(arg.url!.slice(arg.url!.indexOf('#') + 1))).toEqual({
+        ok: true,
+        payload: {
+          v: 1,
+          n: 'Esselunga',
+          b: '9876543210123',
+          f: 'EAN13',
+          i: 'esselunga',
+          c: 'red'
+        }
+      });
+      expect(screen.queryByTestId('card-details-share-error')).toBeNull();
+      shareSpy.mockRestore();
+    });
+
+    it('shares a custom card with i: null, its name and its colour', async () => {
+      const shareSpy = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+      renderDetails(mockCustomCard);
+
+      fireEvent.press(screen.getByTestId('card-details-share-row'));
+
+      await waitFor(() => expect(shareSpy).toHaveBeenCalledTimes(1));
+      const arg = shareSpy.mock.calls[0]![0] as { url?: string };
+      expect(Object.keys(arg)).toEqual(['url']);
+      expect(decodeShareToken(arg.url!.slice(arg.url!.indexOf('#') + 1))).toEqual({
+        ok: true,
+        payload: {
+          v: 1,
+          n: 'Test Store',
+          b: '1234567890128',
+          f: 'EAN13',
+          i: null,
+          c: 'blue'
+        }
+      });
+      shareSpy.mockRestore();
+    });
+
+    it('shows the failure banner above the section and brings it into view when the share rejects', async () => {
+      const shareSpy = jest.spyOn(Share, 'share').mockRejectedValue(new Error('boom'));
+      renderDetails(mockCustomCard);
+      fireEvent(screen.getByTestId('card-details-stack'), 'layout', {
+        nativeEvent: { layout: { y: 300 } }
+      });
+      fireEvent(shareSection(), 'layout', { nativeEvent: { layout: { y: 100 } } });
+
+      fireEvent.press(screen.getByTestId('card-details-share-row'));
+
+      const banner = await screen.findByTestId('card-details-share-error');
+      expect(within(banner).getByText("Couldn't share the link. Try again.")).toBeTruthy();
+      expect(reanimated.scrollTo).toHaveBeenCalledWith(expect.anything(), 0, 384, true);
+      shareSpy.mockRestore();
+    });
+
+    it('keeps the banner clear of the transparent header when it scrolls the section into view', async () => {
+      const shareSpy = jest.spyOn(Share, 'share').mockRejectedValue(new Error('boom'));
+      renderDetails(mockCustomCard, { headerHeight: 64 });
+      fireEvent(screen.getByTestId('card-details-stack'), 'layout', {
+        nativeEvent: { layout: { y: 300 } }
+      });
+      fireEvent(shareSection(), 'layout', { nativeEvent: { layout: { y: 100 } } });
+
+      fireEvent.press(screen.getByTestId('card-details-share-row'));
+
+      await screen.findByTestId('card-details-share-error');
+      expect(reanimated.scrollTo).toHaveBeenCalledWith(expect.anything(), 0, 320, true);
+      shareSpy.mockRestore();
     });
   });
 

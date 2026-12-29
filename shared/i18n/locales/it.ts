@@ -682,6 +682,13 @@ export const it = {
       copyFailedTitle: 'Errore',
       copyFailedMessage: 'Impossibile copiare il codice a barre negli appunti'
     },
+    share: {
+      sectionTitle: 'Condividi',
+      shareAction: 'Condividi carta',
+      bearerWarning:
+        'Chiunque abbia il link può vedere e usare questo numero di carta. Condividilo solo con persone di cui ti fidi.',
+      failedMessage: 'Non è stato possibile condividere il link. Riprova.'
+    },
     flash: {
       dismissOverlayA11yLabel: 'Chiudi overlay codice a barre',
       dismissOverlayA11yHint: 'Tocca ovunque per chiudere',

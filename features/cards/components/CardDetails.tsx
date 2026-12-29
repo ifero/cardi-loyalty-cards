@@ -10,6 +10,7 @@
  *   place in a React Native `Modal`) — the first thing below the name, so it is on screen at rest;
  * - the brightness bulb (Story 16.39);
  * - the details card: Number, Color (custom cards only), Added;
+ * - SHARE: one row (Share card) and the bearer-link footnote (Story 18.4);
  * - MANAGE: Edit and Delete.
  *
  * The scroll view's offset drives the header's blend on the UI thread (`CardDetailHeader`), and a
@@ -20,6 +21,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import Lightbulb from 'lucide-react-native/icons/lightbulb';
+import Share2 from 'lucide-react-native/icons/share-2';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -47,6 +49,7 @@ import { CARD_COLOR_KEYS, DEFAULT_CARD_COLOR, type LoyaltyCard } from '@/core/sc
 import { logger } from '@/core/utils/logger';
 
 import { ActionRow } from '@/shared/components/ui/ActionRow';
+import { RequestErrorBanner } from '@/shared/components/ui/RequestErrorBanner';
 import { SectionHeader } from '@/shared/components/ui/SectionHeader';
 import { Surface } from '@/shared/components/ui/Surface';
 import { useTheme } from '@/shared/theme';
@@ -61,6 +64,7 @@ import { BrandHero } from './BrandHero';
 import { HEADER_BLEND_END, getBlendSettleOffset } from './CardDetailHeader';
 import { DetailRow } from './DetailRow';
 import { useBrandLogo } from '../hooks/useBrandLogo';
+import { useShareCard } from '../hooks/useShareCard';
 import { MIN_QR_SIZE, RENDERER_SIDE_PADDING } from '../utils/barcodeGeometry';
 import { formatBarcodeNumber } from '../utils/formatBarcode';
 
@@ -146,6 +150,11 @@ export const CardDetails: React.FC<CardDetailsProps> = ({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const brand = useBrandLogo(card.brandId);
+  const { shareCard, shareError } = useShareCard();
+  // Where the Share section sits in the scroll content (stack top + its own offset), so a failed
+  // share can bring the banner into view (Story 18.3 design §2.1).
+  const [stackTop, setStackTop] = useState(0);
+  const [shareTop, setShareTop] = useState(0);
   const [fullscreenVisible, setFullscreenVisible] = useState(false);
   // Whether the modal has finished showing: the full-screen view's content waits for it.
   const [isFullscreenPresented, setIsFullscreenPresented] = useState(false);
@@ -162,6 +171,20 @@ export const CardDetails: React.FC<CardDetailsProps> = ({
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollOffset(scrollRef, scrollOffset);
   const pixel = 1 / PixelRatio.get();
+
+  /** Share card (Story 18.4): the OS share sheet with the public URL alone. */
+  const handleShareCard = useCallback(() => {
+    void shareCard(card);
+  }, [shareCard, card]);
+
+  // A rejected share shows the banner above the Share section; bring it into view if the section
+  // was lower on the screen when the row was tapped. The bar is transparent over the content, so
+  // the offset leaves the header's height above the section or the banner sits behind it.
+  useEffect(() => {
+    if (shareError && shareTop > 0) {
+      scrollTo(scrollRef, 0, Math.max(0, stackTop + shareTop - headerHeight - SPACING.md), true);
+    }
+  }, [shareError, shareTop, stackTop, headerHeight, scrollRef]);
 
   // The scroll view mounts at rest. The offset outlives it — the screen owns it, and a reload
   // swaps this view out for a spinner and back — so it starts from the top with the view.
@@ -329,7 +352,11 @@ export const CardDetails: React.FC<CardDetailsProps> = ({
           testID="card-details-hero"
         />
 
-        <View style={styles.stack} testID="card-details-stack">
+        <View
+          style={styles.stack}
+          testID="card-details-stack"
+          onLayout={(event: LayoutChangeEvent) => setStackTop(event.nativeEvent.layout.y)}
+        >
           <Text
             accessibilityRole="header"
             numberOfLines={2}
@@ -432,6 +459,37 @@ export const CardDetails: React.FC<CardDetailsProps> = ({
               />
             </Surface>
           </View>
+
+          {/* Share card (Story 18.4, design 18.3 §2.1): one row, the URL alone, with the permanent
+              bearer-link footnote. It sits here — after the details, before Manage — so it is
+              visible without scrolling past Delete. A card saved without a number (Story 13.4) has
+              nothing to share: its link would open the public page's error card. */}
+          {card.barcode ? (
+            <View
+              style={styles.share}
+              testID="card-details-share-section"
+              onLayout={(event: LayoutChangeEvent) => setShareTop(event.nativeEvent.layout.y)}
+            >
+              {shareError ? (
+                <RequestErrorBanner message={shareError} testID="card-details-share-error" />
+              ) : null}
+              <SectionHeader title={t('cards.share.sectionTitle')} />
+              <Surface divided testID="card-details-share-rows">
+                <ActionRow
+                  variant="plain"
+                  showBottomBorder={false}
+                  prefix={<Share2 size={24} strokeWidth={1.5} color={theme.textSecondary} />}
+                  label={t('cards.share.shareAction')}
+                  onPress={handleShareCard}
+                  disabled={isDeleting}
+                  testID="card-details-share-row"
+                />
+              </Surface>
+              <Text style={[styles.shareFootnote, { color: theme.textSecondary }]}>
+                {t('cards.share.bearerWarning')}
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.manage} testID="card-details-manage-section">
             <SectionHeader title={t('cards.details.manageSection')} />
@@ -548,6 +606,15 @@ const styles = StyleSheet.create({
   },
   details: {
     marginTop: SPACING.lg
+  },
+  // Share (Story 18.4): 24 below the details card, 8 above its row; the footnote sits under the
+  // row, one body-size line (design 18.3 §2.1).
+  share: {
+    marginTop: SPACING.lg,
+    gap: SPACING.sm
+  },
+  shareFootnote: {
+    ...TYPOGRAPHY.bodyMd
   },
   // "MANAGE" sits 24 below the details card and 8 above its rows.
   manage: {
