@@ -178,11 +178,13 @@
           "android": {
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
-            "enableMinifyInReleaseBuilds": true
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "# Expo derives JS error codes (ERR_...) from these class names.\n-keepnames class * extends expo.modules.kotlin.exception.CodedException"
           }
         }
       ],
       "expo-localization",
+      "./plugins/with-sentry-android-privacy",
       [
         "@sentry/react-native",
         {
@@ -191,9 +193,7 @@
           "url": "https://de.sentry.io/",
           "experimental_android": {
             "enableAndroidGradlePlugin": true,
-            "uploadNativeSymbols": false,
-            "autoUploadNativeSymbols": false,
-            "includeNativeSources": false
+            "uploadNativeSymbols": false
           }
         }
       ],

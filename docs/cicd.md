@@ -422,9 +422,10 @@ under "Before submitting", for each project.
 2. A symbolicated phone JS frame shows a source file under `app/`, `features/`, `core/` or
    `shared/`; a minified one shows `index.android.bundle` and a column offset, meaning the source
    map for that release was not uploaded (check that job's "Configure Sentry symbol upload" step).
-3. A deobfuscated Wear frame shows `com.iferoporefi.myloyaltycards.wear.*` class and method names;
-   an obfuscated one shows one- or two-letter names, meaning the mapping for that build's ProGuard
-   UUID was not uploaded.
+3. A deobfuscated Wear frame shows `com.iferoporefi.myloyaltycards.wear.*` class and method names,
+   and a phone Java or Kotlin frame shows its library's (`expo.modules.*`, `com.facebook.react.*`);
+   an obfuscated one shows short names such as `dk1.a`, meaning the mapping for that build's
+   ProGuard UUID was not uploaded.
 
 ### Test crashes
 

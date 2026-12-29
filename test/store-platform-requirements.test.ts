@@ -190,10 +190,16 @@ describe.each(['watch', 'watch-widget'])('watchOS target %s', (target) => {
 describe('Android SDK levels', () => {
   const buildProperties = (appJson.expo.plugins as unknown[]).find(
     (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
-  ) as [string, { android?: Record<string, number | boolean> }] | undefined;
+  ) as [string, { android?: Record<string, number | boolean | string> }] | undefined;
 
   it('obfuscates phone release builds and uploads the R8 mapping that makes their crashes readable', () => {
-    expect(buildProperties?.[1].android).toMatchObject({ enableMinifyInReleaseBuilds: true });
+    expect(buildProperties?.[1].android).toMatchObject({
+      enableMinifyInReleaseBuilds: true,
+      // `useImageScan` compares Expo error codes, which come from these class names.
+      extraProguardRules: expect.stringContaining(
+        '-keepnames class * extends expo.modules.kotlin.exception.CodedException'
+      )
+    });
     const sentry = (appJson.expo.plugins as unknown[]).find(
       (plugin) => Array.isArray(plugin) && plugin[0] === '@sentry/react-native'
     );
