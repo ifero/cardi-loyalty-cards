@@ -2,7 +2,7 @@
 title: 'Migrate @sentry/react-native v7 → v8'
 type: 'chore'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'd21efcdd283cee427d95f30d7052bb8f6dfdfb73'
 route: 'dispatch'
 review_loop_iteration: 0

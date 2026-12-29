@@ -2,7 +2,7 @@
 title: 'SDK 58 CI and on-device release validation'
 type: 'chore'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'c7a27788c35ee04c6fe3fdf34aba4dfcad8303f9'
 route: 'dispatch'
 review_loop_iteration: 0

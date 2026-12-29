@@ -2,7 +2,7 @@
 title: 'Upgrade to Expo SDK 58 — JS dependencies and Jest preset'
 type: 'chore'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '1ec9e3417db4e4cbf3741bba395a9c4331caea9a'
 route: 'dispatch'
 review_loop_iteration: 0

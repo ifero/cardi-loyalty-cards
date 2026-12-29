@@ -2,7 +2,7 @@
 title: 'Adopt the FormatJS Intl polyfill and enforce it via lint'
 type: 'chore'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '3e36bbd5178fc477b37655f7afc5837862c05745'
 route: 'dispatch'
 review_loop_iteration: 0
