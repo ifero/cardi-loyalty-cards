@@ -85,7 +85,7 @@ The design adds nothing new to the visual language: Ink & Beam tokens, `shared/c
 
 - The URL is built by `core/sharing` (18.2): `https://cardiapp.eu/card/#<token>`.
 - Icon: `share-2` (lucide per-icon import, 24 pt, 1.5 stroke, `theme.textSecondary` — as `ActionRow`'s chevron).
-- The row is enabled for every card, including custom cards (`brandId: null`).
+- The row is enabled for every card with a number, including custom cards (`brandId: null`). A card saved without a number has nothing to share: the whole section is hidden.
 - **Share failure:** if `Share.share` rejects, the existing `RequestErrorBanner` pattern shows `cards.share.failedMessage` **above the Share section** — brought into view, since the section sits inside the detail scroll view, and announced to assistive tech — with no toast; nothing else changes.
 
 ### 2.2 What is shared: the URL alone
