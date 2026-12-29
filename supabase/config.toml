@@ -398,3 +398,9 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+# The gateway's JWT check only understands the legacy HS256 secret, and rejects the ES256 session
+# tokens this project signs with (401 UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM). The function
+# verifies the caller itself with auth.getUser(), so the gateway check is off.
+[functions.delete-account]
+verify_jwt = false

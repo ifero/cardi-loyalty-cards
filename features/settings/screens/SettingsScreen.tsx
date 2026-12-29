@@ -226,6 +226,7 @@ const SettingsScreen = () => {
       const result = await deleteAccount();
 
       if (!result.success) {
+        logger.error('[SettingsScreen] Failed to delete account', result.error);
         setDeleteError(t('settings.account.deleteError'));
         return;
       }
