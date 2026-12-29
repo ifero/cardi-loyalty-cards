@@ -3930,7 +3930,7 @@ This is the same defect as 18.6 one layer down, but it lands on the opposite sid
 **Acceptance Criteria:**
 
 - `/.well-known/apple-app-site-association` is served from the domain root with `Content-Type: application/json`, declaring appID `7KU8K25XK5.com.iferoporefi.myloyaltycards` and path `/card/*`.
-- `/.well-known/assetlinks.json` is served with the release **and** debug SHA-256 signing fingerprints for `com.iferoporefi.myloyaltycards`.
+- `/.well-known/assetlinks.json` is served with the release SHA-256 signing fingerprints for `com.iferoporefi.myloyaltycards` (never the debug key: it is the public Expo template one; ifero, 2026-12-29).
 - `ios.associatedDomains: ["applinks:<domain>"]` and Android `intentFilters` for the domain are added to `app.json`.
 - **A new native binary is required.** `runtimeVersion.policy` is `appVersion`, so this cannot ship as an OTA update; the story is sprint-planned against a release.
 - Verified on **real devices** on both platforms for: warm tap, cold-start tap, tap from a messaging app, and tap when the app is not installed (which must fall through to the web page).

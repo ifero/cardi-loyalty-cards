@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { SHARE_BASE_URL } from '@/core/sharing/share-url';
+
 /**
  * The public site's allow-list (Story 18.9, decision 2; ADR-2026-11-04-001).
  *
@@ -69,12 +71,11 @@ const localReferences = (file: string): string[] => {
     .map((ref) => path.posix.normalize(path.posix.join(path.posix.dirname(file), ref)));
 };
 
-/** The `run:` block of the workflow's stage step, de-indented, exactly as CI runs it. */
-const stageScript = (): string => {
-  const block = WORKFLOW.match(
-    /- name: Stage the allow-listed files\n {8}run: \|\n([\s\S]*?)\n\n {6}- name:/
-  )?.[1];
-  if (block === undefined) throw new Error('Stage step not found in site-deploy.yml');
+/** The `run:` block of a workflow step, de-indented, exactly as CI runs it. */
+const stepScript = (name: string): string => {
+  const step = WORKFLOW.split(`- name: ${name}\n`)[1]?.split(/\n\n(?: {6}- | {2}\w)/)[0];
+  const block = step?.split(' run: |\n')[1];
+  if (block === undefined) throw new Error(`Step "${name}" not found in site-deploy.yml`);
   return block
     .split('\n')
     .map((line) => line.replace(/^ {10}/, ''))
@@ -111,7 +112,7 @@ const runStage = (mutate: (docs: string) => void = () => {}): string[] => {
     git('init', '-q');
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 't');
 
-    execFileSync('bash', ['-c', stageScript()], {
+    execFileSync('bash', ['-c', stepScript('Stage the allow-listed files')], {
       cwd: dir,
       stdio: 'pipe',
       env: {
@@ -138,10 +139,74 @@ const runStage = (mutate: (docs: string) => void = () => {}): string[] => {
   }
 };
 
+const AASA = '.well-known/apple-app-site-association';
+const ASSETLINKS = '.well-known/assetlinks.json';
+
+/**
+ * Runs a deploy step with `bash` in a temp dir whose `_site/` holds `files` from `docs/`, with
+ * the bash script `body` standing in for the network tool `tool`. Returns the step's stdout.
+ */
+const runStep = (name: string, files: string[], tool: string, body: string): string => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-step-'));
+  try {
+    for (const f of files) {
+      fs.cpSync(path.join(repoRoot, 'docs', f), path.join(dir, '_site', f), { recursive: true });
+    }
+    fs.writeFileSync(path.join(dir, tool), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    return execFileSync('bash', ['-c', stepScript(name)], {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: {
+        NODE_ENV: 'test',
+        PATH: `${dir}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        SITE_URL: SITE_URL.slice(0, -1),
+        SITE_ROOT: 'www',
+        SITE_FILES: SITE_FILES.join(' '),
+        SITE_OPTIONAL_FILES: SITE_OPTIONAL_FILES.join(' '),
+        SITE_TREES: SITE_TREES.join(' '),
+        SITE_OPTIONAL_TREES: SITE_OPTIONAL_TREES.join(' '),
+        OVH_SFTP_HOST: 'host',
+        OVH_SFTP_USER: 'user',
+        LFTP_PASSWORD: 'password',
+        OVH_SFTP_KNOWN_HOSTS: 'key'
+      }
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+/** A `curl` that serves `_site/`, with the AASA answered as `status` and `type`. */
+const fakeCurl = ({ status = '200', type = 'application/json', body = 'cat' } = {}): string => `
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    -w) write=1; shift ;;
+    -H | -D | --retry | --retry-delay | --max-time) shift ;;
+    http*) url="$1" ;;
+  esac
+  shift
+done
+case "$url" in
+  http://* | https://www.*) printf 'HTTP/1.1 301\\r\\nlocation: ${SITE_URL}\\r\\n'; exit ;;
+esac
+file="\${url#${SITE_URL}}"
+case "$file" in '' | */) file="\${file}index.html" ;; esac
+answer='200 application/json'
+if [ "$file" = ${AASA} ]; then
+  answer='${status} ${type}'
+  ${body} "_site/$file" > "$out"
+else
+  cat "_site/$file" > "$out"
+fi
+[ -z "$write" ] || printf '%s' "$answer"`;
+
 describe('public site allow-list (site-deploy.yml)', () => {
-  it('publishes the pages, the stylesheet and the HTTPS redirect, and nothing else', () => {
+  it('publishes the pages, the stylesheet, .htaccess and the .well-known files, and nothing else', () => {
     expect(SITE_FILES).toEqual(['index.html', 'privacy-policy.html', 'style.css']);
-    expect(SITE_OPTIONAL_FILES).toEqual(['.htaccess']);
+    expect(SITE_OPTIONAL_FILES).toEqual(['.htaccess', AASA, ASSETLINKS]);
     expect(SITE_TREES).toEqual(['assets']);
     expect(SITE_OPTIONAL_TREES).toEqual(['card']);
     expect(SITE_TREE_EXCLUDE).toEqual(['README.md']);
@@ -203,6 +268,15 @@ describe('public site allow-list (site-deploy.yml)', () => {
     ).toThrow();
   }, 30000);
 
+  it('fails the stage step when .well-known itself is a symlink', () => {
+    expect(() =>
+      runStage((docs) => {
+        fs.renameSync(path.join(docs, '.well-known'), path.join(docs, 'elsewhere'));
+        fs.symlinkSync('elsewhere', path.join(docs, '.well-known'));
+      })
+    ).toThrow();
+  }, 30000);
+
   it('stages a ref older than Story 18.8 without the optional card tree (rollback)', () => {
     const staged = runStage((docs) => fs.rmSync(path.join(docs, 'card'), { recursive: true }));
 
@@ -210,6 +284,63 @@ describe('public site allow-list (site-deploy.yml)', () => {
     expect(staged).toContain('index.html');
     expect(staged).toContain('style.css');
   }, 30000);
+
+  it('stages a ref older than Story 18.10 without the .well-known files (rollback)', () => {
+    const staged = runStage((docs) =>
+      fs.rmSync(path.join(docs, '.well-known'), { recursive: true })
+    );
+
+    expect(staged.some((p) => p.startsWith('.well-known/'))).toBe(false);
+    expect(staged).toContain('.htaccess');
+  }, 30000);
+
+  it('uploads the .well-known files one by one, into a directory it creates and never mirrors', () => {
+    const upload = (files: string[]) => runStep('Upload over SFTP', files, 'lftp', 'cat "$2"');
+    const lines = upload([...SITE_FILES, ...SITE_OPTIONAL_FILES, 'assets', 'card']).split('\n');
+
+    const mkdir = lines.indexOf('mkdir -p -f ".well-known"');
+    expect(mkdir).toBeGreaterThan(-1);
+    for (const f of [AASA, ASSETLINKS]) {
+      expect(lines.indexOf(`put "_site/${f}" -o "${f}"`)).toBeGreaterThan(mkdir);
+    }
+    expect(lines.filter((l) => l.startsWith('mirror') && l.includes('.well-known'))).toEqual([]);
+    // A rollback to an older ref does not touch the live directory at all.
+    expect(upload([...SITE_FILES, 'assets'])).not.toContain('.well-known');
+  }, 30000);
+
+  describe('live check of the .well-known files', () => {
+    const verify = (files: string[], curl: string) =>
+      runStep('Verify the live site', [...SITE_FILES, ...files], 'curl', curl);
+
+    it('passes on a 200 JSON answer identical to the staged copy', () => {
+      const out = verify([AASA, ASSETLINKS], fakeCurl());
+
+      expect(out).toContain(`OK  ${SITE_URL}${AASA}`);
+      expect(out).toContain(`OK  ${SITE_URL}${ASSETLINKS}`);
+    }, 30000);
+
+    it('is skipped when the deployed ref has no .well-known files', () => {
+      expect(verify([], fakeCurl())).not.toContain('.well-known');
+    }, 30000);
+
+    it.each([
+      ['a redirect', { status: '301' }],
+      ['a wrong content type', { type: 'text/plain' }],
+      ['different bytes', { body: 'wc' }]
+    ])(
+      'fails on %s',
+      (_name, answer) => {
+        let stdout = '';
+        try {
+          verify([AASA, ASSETLINKS], fakeCurl(answer));
+        } catch (error) {
+          stdout = (error as { stdout: string }).stdout;
+        }
+        expect(stdout).toContain(`::error::${SITE_URL}${AASA}`);
+      },
+      30000
+    );
+  });
 
   it('fails the stage step when a required file is missing', () => {
     expect(() => runStage((docs) => fs.rmSync(path.join(docs, 'style.css')))).toThrow();
@@ -235,7 +366,7 @@ describe('public site allow-list (site-deploy.yml)', () => {
     );
   });
 
-  it('redirects HTTP and www to the HTTPS apex, never the HTTPS apex itself', () => {
+  it('redirects only HTTP and www to the HTTPS apex, and serves the AASA as JSON', () => {
     const rules = read('docs', '.htaccess')
       .split('\n')
       .filter((line) => !line.trim().startsWith('#') && line.trim() !== '');
@@ -245,8 +376,68 @@ describe('public site allow-list (site-deploy.yml)', () => {
       'RewriteCond %{HTTP_HOST} ^www\\.cardiapp\\.eu$ [NC]',
       'RewriteRule ^(.*)$ https://cardiapp.eu/$1 [R=301,L]',
       'RewriteCond %{SERVER_PORT} ^80$',
-      'RewriteRule ^(.*)$ https://cardiapp.eu/$1 [R=301,L]'
+      'RewriteRule ^(.*)$ https://cardiapp.eu/$1 [R=301,L]',
+      '<Files "apple-app-site-association">',
+      '  ForceType application/json',
+      '</Files>'
     ]);
+  });
+});
+
+describe('universal links and App Links (Story 18.10)', () => {
+  const { expo } = JSON.parse(read('app.json')) as {
+    expo: {
+      scheme: string;
+      runtimeVersion: unknown;
+      ios: { associatedDomains: string[]; appleTeamId: string; bundleIdentifier: string };
+      android: { package: string; intentFilters: unknown[] };
+    };
+  };
+  const { host, pathname } = new URL(SHARE_BASE_URL);
+
+  it('the site and the iOS app name each other', () => {
+    expect(expo.ios.associatedDomains).toEqual([`applinks:${host}`]);
+    expect(JSON.parse(read('docs', AASA))).toEqual({
+      applinks: {
+        details: [
+          {
+            appIDs: [`${expo.ios.appleTeamId}.${expo.ios.bundleIdentifier}`],
+            components: [{ '/': `${pathname}*` }]
+          }
+        ]
+      }
+    });
+  });
+
+  it('the site and the Android app name each other', () => {
+    expect(expo.android.intentFilters).toEqual([
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [{ scheme: 'https', host, path: pathname }],
+        category: ['BROWSABLE', 'DEFAULT']
+      }
+    ]);
+    const [statement, ...others] = JSON.parse(read('docs', ASSETLINKS)) as {
+      relation: string[];
+      target: { package_name: string; sha256_cert_fingerprints: string[] };
+    }[];
+    expect(others).toEqual([]);
+    if (!statement) throw new Error('assetlinks.json holds no statement');
+    expect(statement.relation).toEqual(['delegate_permission/common.handle_all_urls']);
+    expect(statement.target.package_name).toBe(expo.android.package);
+    // The upload key (AdHoc APK), then the two the Play Console lists for Play-installed apps.
+    // Never the Expo template's debug key: it is public, so anyone could claim share links.
+    expect(statement.target.sha256_cert_fingerprints).toEqual([
+      'EA:DA:CC:6C:6E:ED:E8:CC:8C:ED:AC:33:84:7C:25:A6:C8:BA:D2:81:40:79:27:78:B9:36:8D:99:FC:7E:1E:07',
+      'B1:62:CA:53:5B:16:25:0D:E7:DF:F8:44:25:85:0E:EA:6E:63:66:50:03:0F:97:B5:BC:6D:4A:EC:52:33:9B:84',
+      'E9:6D:D2:15:07:53:BB:28:A8:56:77:55:D0:A3:4D:49:03:D7:5A:F5:3B:18:A0:CD:43:06:F4:E2:8B:6B:6D:8C'
+    ]);
+  });
+
+  it('keeps the custom scheme and the appVersion runtime policy', () => {
+    expect(expo.scheme).toBe('cardi');
+    expect(expo.runtimeVersion).toEqual({ policy: 'appVersion' });
   });
 });
 

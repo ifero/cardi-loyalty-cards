@@ -297,20 +297,21 @@ Publishes the public site to `https://cardiapp.eu/` on OVHcloud's free web hosti
 
 Triggers:
 
-- `push` to `main` touching an allow-listed file, `docs/.htaccess`, `.github/pages-redirect-stubs/**` or the workflow itself. Any other change does not deploy. Neither does the `[skip ci]` commit `mark-story-done.yml` lands after a merge, which is fine: it never touches the site.
+- `push` to `main` touching an allow-listed file (`docs/.htaccess` and the two `docs/.well-known/` files included), `.github/pages-redirect-stubs/**` or the workflow itself. Any other change does not deploy. Neither does the `[skip ci]` commit `mark-story-done.yml` lands after a merge, which is fine: it never touches the site.
 - `workflow_dispatch` with one input, `ref` (commit, branch or tag; empty = the dispatched branch). This is also the [rollback](#roll-back-the-site) path.
 
 **The allow-list** (`SITE_FILES`, `SITE_OPTIONAL_FILES`, `SITE_TREES`, `SITE_OPTIONAL_TREES`, `SITE_TREE_EXCLUDE` in the `deploy` job), relative to `docs/`:
 
-| Published                              | Notes                                                                                                                                                                                   |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.html`, `privacy-policy.html`    | Required                                                                                                                                                                                |
-| `style.css`                            | Required                                                                                                                                                                                |
-| `.htaccess`                            | HTTP → HTTPS and `www` → apex, both 301. Optional: absent from old refs                                                                                                                 |
-| `assets/**`, without `README.md` files | Badges, the Cardì mark, the screenshots                                                                                                                                                 |
-| `card/**`                              | Optional tree (`SITE_OPTIONAL_TREES`): the public share page (Story 18.8) at `cardiapp.eu/card/` — page, CSS, decoder, vendored bwip-js. A ref without it leaves the live copy in place |
+| Published                                                               | Notes                                                                                                                                                                                   |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`, `privacy-policy.html`                                     | Required                                                                                                                                                                                |
+| `style.css`                                                             | Required                                                                                                                                                                                |
+| `.htaccess`                                                             | HTTP → HTTPS and `www` → apex, both 301; JSON content type for the AASA. Optional: absent from old refs                                                                                 |
+| `.well-known/apple-app-site-association`, `.well-known/assetlinks.json` | Universal links and Android App Links (Story 18.10), see [below](#universal-links-and-app-links). Optional: absent from old refs                                                        |
+| `assets/**`, without `README.md` files                                  | Badges, the Cardì mark, the screenshots                                                                                                                                                 |
+| `card/**`                                                               | Optional tree (`SITE_OPTIONAL_TREES`): the public share page (Story 18.8) at `cardiapp.eu/card/` — page, CSS, decoder, vendored bwip-js. A ref without it leaves the live copy in place |
 
-Nothing else in `docs/` is ever published: not the `*.md` documents, `sprint-artifacts/`, `ux-design-directions.html` or `help.json`. `test/site-allow-list.test.ts` pins the list, the push `paths:` and the stubs, and fails if a published page links to a file outside the list. Widening the list is a deliberate change to both files. Story 18.10 (`.well-known/`) extends it. The verify step also fetches `/card/` and compares it byte for byte with `docs/card/index.html`.
+Nothing else in `docs/` is ever published: not the `*.md` documents, `sprint-artifacts/`, `ux-design-directions.html` or `help.json`. `test/site-allow-list.test.ts` pins the list, the push `paths:` and the stubs, and fails if a published page links to a file outside the list. Widening the list is a deliberate change to both files. The verify step also fetches `/card/` and compares it byte for byte with `docs/card/index.html`, and, when they were staged, fetches both `.well-known/` files and fails unless each answers 200 without a redirect, as `application/json`, byte-identical to the staged copy.
 
 Jobs:
 
@@ -319,7 +320,7 @@ Jobs:
 
 Notes:
 
-- **Deletion is scoped.** The upload runs `mirror --reverse --delete` per allow-listed tree (`assets/`) and `put` for the single files. A deploy deletes only files inside an allow-listed tree that the deployed ref no longer has. It never deletes anything else in `www/` (including `.htaccess` and, after 18.10, `.well-known/`), nor anything above `www/`, where OVHcloud keeps its own files (`.ovhconfig`).
+- **Deletion is scoped.** The upload runs `mirror --reverse --delete` per allow-listed tree (`assets/`, `card/`) and `put` for the single files. A deploy deletes only files inside an allow-listed tree that the deployed ref no longer has. It never deletes anything else in `www/` (including `.htaccess` and `.well-known/`, whose two files are uploaded one by one because OVHcloud may keep its own files in that directory), nor anything above `www/`, where OVHcloud keeps its own files (`.ovhconfig`).
 - **Upload order:** trees and non-HTML files first, the pages last, so a page never goes live before what it references.
 - **Concurrency:** one run at a time, never cancelled midway: a killed upload would leave two commits mixed on the host.
 - **The staging logic lives in the workflow, not in the deployed ref**, so a rollback to a commit from before this workflow existed still works.
@@ -338,7 +339,22 @@ Hosting facts (ADR-2026-11-04-001):
 
 - Plan: OVHcloud free web hosting (100 MB), activated with the domain. **Tier and datacentre: to be read by ifero** in the Control Panel (_Web Cloud > Hosting plans > cardiapp.eu > General information_) and recorded here. Expected: the free plan, in Gravelines (GRA). Live on 2026-11-10: `cardiapp.eu` answers from Apache with a Let's Encrypt certificate (`CN=cardiapp.eu`, expires 2027-02-02), still serving OVHcloud's placeholder page, with no HTTP redirect until the first deploy.
 - **Cluster moves:** OVHcloud may move the site to another cluster. That changes the SFTP host and its host key, and the upload then fails on the host-key check. Refresh `OVH_SFTP_HOST` and `OVH_SFTP_KNOWN_HOSTS`, then re-run.
-- **Uptime:** a Sentry uptime monitor (EU organisation) watches `https://cardiapp.eu/` and `https://cardiapp.eu/privacy-policy.html` and alerts ifero by email. Story 18.10 adds `/.well-known/apple-app-site-association`. OVHcloud incidents: `web-cloud.status-ovhcloud.com`.
+- **Uptime:** a Sentry uptime monitor (EU organisation) watches `https://cardiapp.eu/` and `https://cardiapp.eu/privacy-policy.html` and alerts ifero by email. The `.well-known/` files have no monitor (the Sentry plan has none left): only the deploy's verify step checks them, at deploy time. OVHcloud incidents: `web-cloud.status-ovhcloud.com`.
+
+#### Universal links and App Links
+
+Story 18.10. A share link (`https://cardiapp.eu/card/#<token>`) opens the installed app when the site and the app name each other: the two `.well-known/` files on the site, `ios.associatedDomains` and `android.intentFilters` in `app.json`. The app half is native, so it needs a new build and never ships as an OTA update.
+
+- **iOS:** the AASA names `7KU8K25XK5.com.iferoporefi.myloyaltycards`. The App ID needs the **Associated Domains** capability (Apple Developer portal), and the `match` profiles must be regenerated after it is enabled: CI reads them with `readonly`, so a signed build fails until then. Do both **before** merging the `app.json` change: enable the capability, then run `yarn fastlane:match -- sync <type> --force` for `development`, `adhoc` and `appstore`.
+- **Android:** `assetlinks.json` lists the SHA-256 of each release certificate, as uppercase colon-separated pairs. Never add the debug key: it is the Expo template's, so anyone can sign with it. To try links in a debug build, approve the domain by hand: `adb shell pm set-app-links-user-selection --user 0 --package com.iferoporefi.myloyaltycards true cardiapp.eu`.
+
+  | Fingerprint                    | Certificate                           | Where to read it                                                         |
+  | ------------------------------ | ------------------------------------- | ------------------------------------------------------------------------ |
+  | `EA:DA:CC:6C…`                 | Upload key (AdHoc APK)                | Printed by `scripts/check-android-signing-parity.mjs` in any release run |
+  | `B1:62:CA:53…`, `E9:6D:D2:15…` | Play-installed app (Play App Signing) | Play Console, app signing page (read by ifero, 2026-12-29)               |
+
+- **If the deploy's verify step rejects the AASA's content type**, OVHcloud is ignoring `ForceType`. The files are already live by then, and every later deploy stays red. Follow the ADR: ask OVHcloud support whether `.htaccess` may use `mod_mime` before buying a plan.
+- **Checking a device:** iOS reads the AASA through Apple's cache, which can lag behind a deploy (`https://app-site-association.cdn-apple.com/a/v1/cardiapp.eu`). On Android, `adb shell pm get-app-links com.iferoporefi.myloyaltycards` shows whether the domain is verified.
 
 ### Supabase Deploy
 
@@ -567,7 +583,7 @@ One-time, ifero, before the first deploy:
 
 ### Roll back the site
 
-Actions → **Site Deploy** → _Run workflow_ on `main`, with `ref` set to the commit to restore (`git log --oneline -- docs/index.html docs/privacy-policy.html docs/style.css docs/assets docs/card` lists candidates). That commit's allow-listed files go live; files in `assets/` that it lacks are deleted; a missing `.htaccess` keeps the live one, and so does a ref older than Story 18.8, which has no `docs/card/`: the `card/` tree is optional, so nothing is mirrored and the live share page stays as it is. The GitHub Pages stubs stay as they are on `main`.
+Actions → **Site Deploy** → _Run workflow_ on `main`, with `ref` set to the commit to restore (`git log --oneline -- docs/index.html docs/privacy-policy.html docs/style.css docs/assets docs/card docs/.htaccess docs/.well-known` lists candidates). That commit's allow-listed files go live; files in `assets/` that it lacks are deleted; a missing `.htaccess` keeps the live one, and so does a ref older than Story 18.8, which has no `docs/card/`: the `card/` tree is optional, so nothing is mirrored and the live share page stays as it is. The live `.well-known/` files also stay when the ref lacks them, but a ref from between Stories 18.9 and 18.10 restores its own `.htaccess`, without the AASA's JSON content type, and new iOS installs may then not pick up universal links until you roll forward. The GitHub Pages stubs stay as they are on `main`.
 
 The run must be dispatched from `main`: any other branch fails at the first step, before anything is uploaded.
 
