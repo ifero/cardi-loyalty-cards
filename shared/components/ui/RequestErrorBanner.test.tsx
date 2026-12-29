@@ -30,7 +30,7 @@ const banner = (message: string, scheme: Scheme = 'light') => (
   </StoryDecorator>
 );
 
-const flat = (node: { props: { style: unknown } }) =>
+const flat = (node: { props: { style?: unknown } }) =>
   StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
 describe('RequestErrorBanner', () => {

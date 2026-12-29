@@ -116,7 +116,7 @@ describe('resolveAppName', () => {
     expect(resolveAppName('Cardì').normalize('NFC')).toBe('Cardì');
   });
 
-  it('decomposes the name so Expo folds the accent instead of deleting the letter', () => {
+  it('decomposes the name to the pinned runtime shape; SDK 58 folds the accent either way', () => {
     expect(sanitizedName(resolveAppName('Cardì'))).toBe('Cardi');
   });
 
@@ -129,10 +129,11 @@ describe('resolveAppName', () => {
     expect(resolveAppName('Cardì')).toHaveLength('Cardì'.length + 1);
   });
 
-  it('pins the upstream trap it exists to avoid', () => {
-    // Precomposed U+00EC is `\W`, and sanitizedName strips `\W` BEFORE it
-    // normalises to NFD — so the whole character goes, not just the accent.
-    // Passing the raw name through would name the project ios/Card.xcodeproj.
-    expect(sanitizedName('Cardì')).toBe('Card');
+  it('no longer loses the accented letter upstream (SDK 58), but still normalises it', () => {
+    // @expo/config-plugins 58's sanitizedName strips the diacritic and keeps the base letter
+    // (in SDK 55 precomposed U+00EC was `\W` and the whole character went, producing
+    // 'Card' and naming the project ios/Card.xcodeproj). resolveAppName's NFD step stays;
+    // the output is 'Cardi' for both the raw and the decomposed name.
+    expect(sanitizedName('Cardì')).toBe('Cardi');
   });
 });

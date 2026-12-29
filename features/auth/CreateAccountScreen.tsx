@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, StyleSheet, type TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, type TextInputInstance, View } from 'react-native';
 
 import { PASSWORD_MIN_LENGTH, isValidEmail, isValidPassword } from '@/core/auth/validation';
 import { setConsentGiven } from '@/core/privacy/consent-repository';
@@ -44,9 +44,9 @@ const CreateAccountScreen = () => {
     : (params.email ?? '');
 
   const formRef = useRef<FormScreenHandle>(null);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   const [email, setEmail] = useState(prefilledEmail);
   const [password, setPassword] = useState('');

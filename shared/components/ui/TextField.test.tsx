@@ -1,6 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRef } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, type TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  type TextInputInstance
+} from 'react-native';
 
 import { LIGHT_THEME } from '@/shared/theme/colors';
 import { TOUCH_TARGET } from '@/shared/theme/spacing';
@@ -237,7 +243,7 @@ describe('TextField', () => {
 
   // React 19: `ref` is a plain prop, so a form library can reach the input to focus it.
   it('forwards its ref to the underlying input', () => {
-    const ref = createRef<TextInput>();
+    const ref = createRef<TextInputInstance>();
     render(<TextField ref={ref} label="Name" value="" onChangeText={jest.fn()} testID="field" />);
 
     expect(ref.current).not.toBeNull();

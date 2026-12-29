@@ -19,7 +19,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
-  type TextInput
+  type TextInputInstance
 } from 'react-native';
 
 import { CatalogueRepository } from '@/core/catalogue/catalogue-repository';
@@ -93,7 +93,7 @@ export const CardSetupScreen: React.FC = () => {
   const { t } = useTranslation();
   const params = useLocalSearchParams<SetupParams>();
   const { addCard, isLoading, error: saveError } = useAddCard();
-  const storeNameRef = useRef<TextInput>(null);
+  const storeNameRef = useRef<TextInputInstance>(null);
 
   const mode = params.mode ?? 'custom';
 

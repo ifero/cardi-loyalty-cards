@@ -5,7 +5,7 @@ import { fireEvent, render, screen, userEvent } from '@testing-library/react-nat
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
 import React, { createRef } from 'react';
-import { StyleSheet, type TextInput } from 'react-native';
+import { StyleSheet, type TextInputInstance } from 'react-native';
 
 import { DARK_THEME, LIGHT_THEME, type Theme } from '@/shared/theme/colors';
 
@@ -175,7 +175,7 @@ describe('PasswordInput', () => {
   });
 
   it('hands its ref to the input, so a failed submit can focus it', () => {
-    const ref = createRef<TextInput>();
+    const ref = createRef<TextInputInstance>();
     renderInput({ ref });
     expect(typeof ref.current?.focus).toBe('function');
   });

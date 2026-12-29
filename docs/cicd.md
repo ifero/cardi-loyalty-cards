@@ -16,6 +16,7 @@ This document describes the current GitHub Actions and Fastlane CI/CD pipeline f
   - [Store Upload (Final Release)](#store-upload-final-release)
   - [Nightly Internal Builds](#nightly-internal-builds)
   - [Site Deploy](#site-deploy)
+  - [Supabase Deploy](#supabase-deploy)
 - [Fastlane & Native Build Notes](#fastlane--native-build-notes)
 - [Sentry (crash reporting)](#sentry-crash-reporting)
 - [Release Runbooks](#release-runbooks)
@@ -45,6 +46,8 @@ flowchart LR
   PUSH -->|public site files change| SITE["site-deploy.yml"]
   SITE -->|SFTP| OVH["cardiapp.eu (OVHcloud)"]
   SITE -->|redirect stubs| PAGES["GitHub Pages"]
+  PUSH -->|supabase config or functions change| SUPA["supabase-deploy.yml"]
+  SUPA -->|Edge Functions| SUPAPROD["Supabase (production)"]
   CRON["Nightly cron 02:17 UTC<br/>or workflow_dispatch"] --> NIGHTLY["nightly-builds.yml"]
   NIGHTLY --> PRE{"preflight: anything<br/>binary-affecting changed<br/>since nightly/*?"}
   PRE -->|no| SKIP["skipped (green)"]
@@ -63,6 +66,7 @@ flowchart LR
 - `.github/workflows/store-upload.yml`
 - `.github/workflows/nightly-builds.yml`
 - `.github/workflows/site-deploy.yml`
+- `.github/workflows/supabase-deploy.yml`
 
 ## Workflow Details
 
@@ -336,6 +340,33 @@ Hosting facts (ADR-2026-11-04-001):
 - **Cluster moves:** OVHcloud may move the site to another cluster. That changes the SFTP host and its host key, and the upload then fails on the host-key check. Refresh `OVH_SFTP_HOST` and `OVH_SFTP_KNOWN_HOSTS`, then re-run.
 - **Uptime:** a Sentry uptime monitor (EU organisation) watches `https://cardiapp.eu/` and `https://cardiapp.eu/privacy-policy.html` and alerts ifero by email. Story 18.10 adds `/.well-known/apple-app-site-association`. OVHcloud incidents: `web-cloud.status-ovhcloud.com`.
 
+### Supabase Deploy
+
+File: `.github/workflows/supabase-deploy.yml`
+
+Deploys every Edge Function under `supabase/functions/` to the production Supabase project, with the per-function settings in `supabase/config.toml` (today: `delete-account`, with `verify_jwt = false`). Before this workflow the deploy was a manual `yarn supabase:functions:deploy`, done once: when the project moved to ES256 session tokens, the gateway's JWT check rejected every call to `delete-account` (401 `UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM`) and account deletion stayed broken in production until the function logs were read.
+
+Triggers:
+
+- `push` to `main` touching `supabase/config.toml` or `supabase/functions/**` (the shared `_shared/` modules included). Nothing else deploys: not a migration, nor the workflow file itself.
+- `workflow_dispatch`, from `main` only (any other branch fails at the first step).
+
+The `deploy` job installs the Supabase CLI (pinned to the version `yarn.lock` resolves), runs `supabase functions deploy --use-api` (server-side bundling, no Docker), lists the deployed functions, then calls `delete-account` without a token: the function itself must answer `Missing auth token`. Any other answer means the gateway is rejecting calls again, and the job is red.
+
+Notes:
+
+- **Functions only.** It never runs `supabase config push` or `supabase db push`. The rest of `config.toml` describes the local stack, and pushing it would overwrite production auth settings. Migrations are still applied by hand.
+- **No `--prune`.** A function that exists in the project but not in the repository is left alone.
+- **Concurrency:** one run at a time, never cancelled midway.
+
+Secrets (repository → Settings → Secrets and variables → Actions):
+
+| Secret                  | Value                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `SUPABASE_ACCESS_TOKEN` | A personal access token from the Supabase dashboard (_Account > Access Tokens_), for the project owner |
+
+The project ref is not a secret (it is the host name in `EXPO_PUBLIC_SUPABASE_URL`) and is set in the workflow.
+
 ## Fastlane & Native Build Notes
 
 Location:
@@ -392,12 +423,12 @@ upload**:
 
 What each lane uploads when the token is present:
 
-| Lane / workflow                                      | Phone                                                                                                 | Wear OS                                                                                                                                     |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS (`ios-release`, `beta`, `store-upload`, nightly) | JS source maps and dSYMs, through the Sentry Expo plugin's Xcode build phase                          | —                                                                                                                                           |
-| Android `adhoc` (`android-release.yml`)              | JS source maps, through the plugin's `sentry.gradle`. Phone R8 is off, so Java frames need no mapping | — (no Wear artifact)                                                                                                                        |
-| Android `beta`, `upload_release`, `nightly`          | as `adhoc`                                                                                            | The R8 `mapping.txt`, by the Sentry Android Gradle plugin during `bundleRelease` (`build_wear_bundle!`), only once `WEAR_SENTRY_DSN` is set |
-| `wear-os-build.yml` (PR CI)                          | —                                                                                                     | Nothing: no token, so the plugin runs `upload-proguard --no-upload`; no DSN, so the bundle reports nothing                                  |
+| Lane / workflow                                      | Phone                                                                                                                                                      | Wear OS                                                                                                                                     |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS (`ios-release`, `beta`, `store-upload`, nightly) | JS source maps and dSYMs, through the Sentry Expo plugin's Xcode build phase                                                                               | —                                                                                                                                           |
+| Android `adhoc` (`android-release.yml`)              | JS source maps, through the plugin's `sentry.gradle.kts`. The R8 `mapping.txt`, by the Sentry Android Gradle plugin (`experimental_android` in `app.json`) | — (no Wear artifact)                                                                                                                        |
+| Android `beta`, `upload_release`, `nightly`          | as `adhoc`                                                                                                                                                 | The R8 `mapping.txt`, by the Sentry Android Gradle plugin during `bundleRelease` (`build_wear_bundle!`), only once `WEAR_SENTRY_DSN` is set |
+| `wear-os-build.yml` (PR CI)                          | —                                                                                                                                                          | Nothing: no token, so the plugin runs `upload-proguard --no-upload`; no DSN, so the bundle reports nothing                                  |
 
 The Wear lanes also need `WEAR_SENTRY_DSN` (job-level env in `beta-releases.yml`, `store-upload.yml`
 and `nightly-builds.yml`). The Wear mapping upload runs only when all three hold: the token is set,
@@ -423,9 +454,10 @@ under "Before submitting", for each project.
 2. A symbolicated phone JS frame shows a source file under `app/`, `features/`, `core/` or
    `shared/`; a minified one shows `index.android.bundle` and a column offset, meaning the source
    map for that release was not uploaded (check that job's "Configure Sentry symbol upload" step).
-3. A deobfuscated Wear frame shows `com.iferoporefi.myloyaltycards.wear.*` class and method names;
-   an obfuscated one shows one- or two-letter names, meaning the mapping for that build's ProGuard
-   UUID was not uploaded.
+3. A deobfuscated Wear frame shows `com.iferoporefi.myloyaltycards.wear.*` class and method names,
+   and a phone Java or Kotlin frame shows its library's (`expo.modules.*`, `com.facebook.react.*`);
+   an obfuscated one shows short names such as `dk1.a`, meaning the mapping for that build's
+   ProGuard UUID was not uploaded.
 
 ### Test crashes
 
@@ -564,6 +596,19 @@ Note:
 
 - There is no dedicated `watch_beta` or `watch_upload_release` lane in the current Fastfile.
 - The watch companion is signed and built inside the iOS `beta` and `upload_release` lanes.
+
+## Hermes (JS engine)
+
+Expo SDK 58 builds React Native with Hermes v1 by default, and the release builds use it
+(Story 16.21). The `Intl` APIs the app relies on come from the FormatJS polyfill imported
+first in `app/_layout.tsx` (Story 16.16), so nothing in `app.json` sets an engine flag.
+
+**Documented rollback lever (unused):** to go back to the previous Hermes, set
+`expo-build-properties` `useHermesV1: false` for iOS and Android together with
+`buildReactNativeFromSource: true` (React Native must be built from source for the
+older engine), and pin `"resolutions": { "hermes-compiler": "0.15.0" }` in `package.json`.
+`expo-build-properties/build/pluginConfig.js:614-631` reads the flag and throws if either
+the legacy `hermes-compiler` resolution or `buildReactNativeFromSource` is missing.
 
 ## Provisioning & match
 
@@ -707,4 +752,5 @@ CI keychain setup:
 - `.github/workflows/store-upload.yml`
 - `.github/workflows/nightly-builds.yml`
 - `.github/workflows/site-deploy.yml`
+- `.github/workflows/supabase-deploy.yml`
 - `docs/adr-2026-11-04-share-page-hosting.md`
