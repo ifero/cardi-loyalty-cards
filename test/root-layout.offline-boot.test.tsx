@@ -47,7 +47,7 @@ jest.mock('expo-updates', () => ({
 jest.mock('expo-router', () => {
   const Stack = ({ children }: { children: React.ReactNode }) => <>{children}</>;
   (Stack as { Screen?: () => null }).Screen = () => null;
-  return { Stack, useRouter: () => mockRouter };
+  return { Stack, useRouter: () => mockRouter, usePathname: () => '/' };
 });
 
 jest.mock('@/core/database', () => ({

@@ -35,7 +35,8 @@ jest.mock('expo-router', () => {
 
   return {
     Stack,
-    useRouter: () => mockRouter
+    useRouter: () => mockRouter,
+    usePathname: () => '/'
   };
 });
 

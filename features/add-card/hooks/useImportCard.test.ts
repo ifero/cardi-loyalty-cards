@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 
 import { encodeShareToken, type SharePayloadV1 } from '@/core/sharing';
 
-import { KNOWN_BARCODE_FORMATS, resolveImportedCard, useImportCard } from './useImportCard';
+import { resolveImportedCard, useImportCard } from './useImportCard';
 
 let mockAddCardResult: { addCard: jest.Mock; isLoading: boolean; error: string | null } = {
   addCard: jest.fn(),
@@ -25,10 +25,13 @@ const payload = (overrides: Partial<SharePayloadV1> = {}): SharePayloadV1 => ({
 });
 
 describe('resolveImportedCard', () => {
-  it('knows exactly the six formats of the card schema', () => {
-    expect([...KNOWN_BARCODE_FORMATS].sort()).toEqual(
-      ['CODE128', 'CODE39', 'EAN13', 'EAN8', 'QR', 'UPCA'].sort()
-    );
+  it('fits a crafted link to what the schema and the duplicate check expect', () => {
+    expect(resolveImportedCard(payload({ n: ` ${'x'.repeat(60)}`, b: ' 123 ' }))).toMatchObject({
+      name: 'x'.repeat(50),
+      barcode: '123'
+    });
+    // The 50-character cut falls inside the emoji: no lone surrogate is left behind.
+    expect(resolveImportedCard(payload({ n: `${'x'.repeat(49)}😀` })).name).toBe('x'.repeat(49));
   });
 
   it('resolves a known format, brand and colour key', () => {

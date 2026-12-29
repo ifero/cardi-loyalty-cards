@@ -296,6 +296,23 @@ describe('CardImportScreen', () => {
       expect(mockAddCardState.addCard).not.toHaveBeenCalled();
     });
 
+    it('drops the duplicate prompt when a newer link replaces the shown token', async () => {
+      mockGetAllCards.mockResolvedValue([{ barcode: '1234567890123' }]);
+      renderWithToken(encodeShareToken(payload()));
+      fireEvent.press(screen.getByTestId('card-import-add'));
+      expect(await screen.findByText('You already have this card')).toBeTruthy();
+
+      mockToken = encodeShareToken(payload({ n: 'Bar Sport', b: '4006381333931' }));
+      screen.rerender(
+        <StoryDecorator>
+          <CardImportScreen />
+        </StoryDecorator>
+      );
+
+      expect(screen.getByTestId('card-import-name')).toHaveTextContent('Bar Sport');
+      expect(screen.queryByText('You already have this card')).toBeNull();
+    });
+
     it('shows the save-failure banner on the preview', () => {
       mockAddCardState = { addCard: jest.fn(), isLoading: false, error: 'Failed to add card' };
       renderWithToken(encodeShareToken(payload()));

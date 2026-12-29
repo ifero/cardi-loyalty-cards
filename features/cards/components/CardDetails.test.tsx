@@ -778,6 +778,11 @@ describe('CardDetails', () => {
       expect(row.findByType(Share2)).toBeTruthy();
     });
 
+    it('is absent for a card saved without a number: its link would only open an error page', () => {
+      renderDetails({ ...mockCustomCard, barcode: '' });
+      expect(screen.queryByTestId('card-details-share-section')).toBeNull();
+    });
+
     it('opens the share sheet with the URL alone, carrying a branded card', async () => {
       const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
       renderDetails(mockCatalogueCard);
