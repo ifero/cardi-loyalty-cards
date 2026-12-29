@@ -2,7 +2,7 @@
 title: 'Share a card from the app'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '559ecb9f73a7a5c66853d56de8627c881ac34a6a'
 route: 'dispatch'
 review_loop_iteration: 0
