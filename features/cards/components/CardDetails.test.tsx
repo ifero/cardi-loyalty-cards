@@ -784,7 +784,9 @@ describe('CardDetails', () => {
     });
 
     it('opens the share sheet with the URL alone, carrying a branded card', async () => {
-      const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+      const shareSpy = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
       renderDetails(mockCatalogueCard);
 
       fireEvent.press(screen.getByTestId('card-details-share-row'));
@@ -809,7 +811,9 @@ describe('CardDetails', () => {
     });
 
     it('shares a custom card with i: null, its name and its colour', async () => {
-      const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+      const shareSpy = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
       renderDetails(mockCustomCard);
 
       fireEvent.press(screen.getByTestId('card-details-share-row'));
