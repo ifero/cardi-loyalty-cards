@@ -586,6 +586,25 @@ export const it = {
       cardNumberPlaceholder: 'Inserisci o scansiona il numero della carta',
       colorLabel: 'Colore carta',
       inlineScanAccessibilityLabel: 'Scansiona il codice a barre con la fotocamera'
+    },
+    import: {
+      title: 'Importa carta',
+      addAction: 'Aggiungi alle mie carte',
+      cancelAction: 'Annulla',
+      duplicateTitle: 'Hai già questa carta',
+      duplicateBody: 'Una carta con questo numero è già nel tuo portafoglio.',
+      duplicateConfirm: 'Aggiungi comunque',
+      unknownFormatHint: "Aggiorna l'app per visualizzare questo codice",
+      errorTitleMalformed: 'Questo link non è valido',
+      errorBodyMalformed:
+        "Il link è incompleto o è stato troncato. Chiedi a chi te l'ha inviato di condividerlo di nuovo.",
+      errorBodyChecksum:
+        'Il contenuto del link non corrisponde. Potrebbe essersi rovinato copiandolo o inoltrandolo.',
+      errorTitleVersion: "Aggiorna l'app per aprire questo link",
+      errorBodyVersion: 'Questa carta è stata condivisa da una versione più recente di Cardì.',
+      errorBodyMissing:
+        "Manca una parte della carta nel link. Chiedi a chi te l'ha inviato di condividerlo di nuovo.",
+      errorBack: 'Torna indietro'
     }
   },
   cards: {

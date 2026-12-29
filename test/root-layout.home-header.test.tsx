@@ -64,7 +64,11 @@ jest.mock('expo-router', () => {
     mockScreenOptions.set(name, options ?? {});
     return null;
   };
-  return { Stack, useRouter: () => ({ replace: jest.fn(), back: jest.fn(), push: jest.fn() }) };
+  return {
+    Stack,
+    useRouter: () => ({ replace: jest.fn(), back: jest.fn(), push: jest.fn() }),
+    usePathname: () => '/'
+  };
 });
 
 jest.mock('@/core/database', () => ({

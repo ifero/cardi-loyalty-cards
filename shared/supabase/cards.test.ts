@@ -60,6 +60,21 @@ describe('upsertCards', () => {
     expect(result).toEqual({ error: 'Validation failed for 1 card(s) before cloud upload.' });
     expect(upsert).not.toHaveBeenCalled();
   });
+
+  it('uploads the valid rows and still reports the one the schema refuses', async () => {
+    const upsert = jest.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue({ upsert });
+    const valid = makeCloudRow('11111111-1111-4111-8111-111111111111');
+    const unknownFormat = {
+      ...makeCloudRow('22222222-2222-4222-8222-222222222222'),
+      barcode_format: 'PDF417'
+    };
+
+    const result = await upsertCards([unknownFormat, valid]);
+
+    expect(upsert).toHaveBeenCalledWith([valid], { onConflict: 'id' });
+    expect(result).toEqual({ error: 'Validation failed for 1 card(s) before cloud upload.' });
+  });
 });
 
 describe('fetchCards', () => {
