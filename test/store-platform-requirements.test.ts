@@ -190,7 +190,11 @@ describe.each(['watch', 'watch-widget'])('watchOS target %s', (target) => {
 describe('Android SDK levels', () => {
   const buildProperties = (appJson.expo.plugins as unknown[]).find(
     (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
-  ) as [string, { android?: Record<string, number> }] | undefined;
+  ) as [string, { android?: Record<string, number | boolean> }] | undefined;
+
+  it('keeps R8 off in phone release builds: SDK 58 turns it on, and no mapping is uploaded (docs/cicd.md)', () => {
+    expect(buildProperties?.[1].android).toMatchObject({ enableMinifyInReleaseBuilds: false });
+  });
 
   it('targets API 36 (Play, 2026) and compiles against 37 (RN 0.88.2)', () => {
     expect(buildProperties?.[1].android).toMatchObject({
