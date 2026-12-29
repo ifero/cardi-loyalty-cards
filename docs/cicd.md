@@ -300,16 +300,17 @@ Triggers:
 - `push` to `main` touching an allow-listed file, `docs/.htaccess`, `.github/pages-redirect-stubs/**` or the workflow itself. Any other change does not deploy. Neither does the `[skip ci]` commit `mark-story-done.yml` lands after a merge, which is fine: it never touches the site.
 - `workflow_dispatch` with one input, `ref` (commit, branch or tag; empty = the dispatched branch). This is also the [rollback](#roll-back-the-site) path.
 
-**The allow-list** (`SITE_FILES`, `SITE_OPTIONAL_FILES`, `SITE_TREES`, `SITE_TREE_EXCLUDE` in the `deploy` job), relative to `docs/`:
+**The allow-list** (`SITE_FILES`, `SITE_OPTIONAL_FILES`, `SITE_TREES`, `SITE_OPTIONAL_TREES`, `SITE_TREE_EXCLUDE` in the `deploy` job), relative to `docs/`:
 
-| Published                              | Notes                                                                   |
-| -------------------------------------- | ----------------------------------------------------------------------- |
-| `index.html`, `privacy-policy.html`    | Required                                                                |
-| `style.css`                            | Required                                                                |
-| `.htaccess`                            | HTTP → HTTPS and `www` → apex, both 301. Optional: absent from old refs |
-| `assets/**`, without `README.md` files | Badges, the Cardì mark, the screenshots                                 |
+| Published                              | Notes                                                                                                                                                                                   |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`, `privacy-policy.html`    | Required                                                                                                                                                                                |
+| `style.css`                            | Required                                                                                                                                                                                |
+| `.htaccess`                            | HTTP → HTTPS and `www` → apex, both 301. Optional: absent from old refs                                                                                                                 |
+| `assets/**`, without `README.md` files | Badges, the Cardì mark, the screenshots                                                                                                                                                 |
+| `card/**`                              | Optional tree (`SITE_OPTIONAL_TREES`): the public share page (Story 18.8) at `cardiapp.eu/card/` — page, CSS, decoder, vendored bwip-js. A ref without it leaves the live copy in place |
 
-Nothing else in `docs/` is ever published: not the `*.md` documents, `sprint-artifacts/`, `ux-design-directions.html` or `help.json`. `test/site-allow-list.test.ts` pins the list, the push `paths:` and the stubs, and fails if a published page links to a file outside the list. Widening the list is a deliberate change to both files. Stories 18.8 (`card/**`) and 18.10 (`.well-known/`) extend it.
+Nothing else in `docs/` is ever published: not the `*.md` documents, `sprint-artifacts/`, `ux-design-directions.html` or `help.json`. `test/site-allow-list.test.ts` pins the list, the push `paths:` and the stubs, and fails if a published page links to a file outside the list. Widening the list is a deliberate change to both files. Story 18.10 (`.well-known/`) extends it. The verify step also fetches `/card/` and compares it byte for byte with `docs/card/index.html`.
 
 Jobs:
 
@@ -566,7 +567,7 @@ One-time, ifero, before the first deploy:
 
 ### Roll back the site
 
-Actions → **Site Deploy** → _Run workflow_ on `main`, with `ref` set to the commit to restore (`git log --oneline -- docs/index.html docs/privacy-policy.html docs/style.css docs/assets` lists candidates). That commit's allow-listed files go live; files in `assets/` that it lacks are deleted; a missing `.htaccess` keeps the live one. The GitHub Pages stubs stay as they are on `main`.
+Actions → **Site Deploy** → _Run workflow_ on `main`, with `ref` set to the commit to restore (`git log --oneline -- docs/index.html docs/privacy-policy.html docs/style.css docs/assets docs/card` lists candidates). That commit's allow-listed files go live; files in `assets/` that it lacks are deleted; a missing `.htaccess` keeps the live one, and so does a ref older than Story 18.8, which has no `docs/card/`: the `card/` tree is optional, so nothing is mirrored and the live share page stays as it is. The GitHub Pages stubs stay as they are on `main`.
 
 The run must be dispatched from `main`: any other branch fails at the first step, before anything is uploaded.
 

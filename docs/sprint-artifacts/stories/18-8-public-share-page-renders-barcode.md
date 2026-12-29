@@ -2,7 +2,8 @@
 title: 'Public share page renders the barcode'
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '81a581d862cdc0ef7b59a4c12597b178c2bf553e'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -75,9 +76,9 @@ context:
 
 **Execution:**
 
-- [ ] `docs/card/index.html`, `card.css`, `share-token.js`, `bwip-js.min.js` (new) -- client-side decode from `location.hash`, render name/colour/barcode for all six formats, open-in-app button firing `cardi://card/import#<token>`, store badges, bearer notice, EN/IT, light/dark, error states.
-- [ ] `.github/workflows/site-deploy.yml`, `test/site-allow-list.test.ts`, `docs/cicd.md` -- publish the `card` tree and its push path; update pins and allow-list table.
-- [ ] `test/share-page.test.ts` (new) -- run the plain-JS decoder against `test-fixtures/share-link-v1.json` and every failure class; assert no external/CDN references, EN/IT copy, and allow-listed references.
+- [x] `docs/card/index.html`, `card.css`, `share-token.js`, `bwip-js.min.js` (new) -- client-side decode from `location.hash`, render name/colour/barcode for all six formats, open-in-app button firing `cardi://card/import#<token>`, store badges, bearer notice, EN/IT, light/dark, error states.
+- [x] `.github/workflows/site-deploy.yml`, `test/site-allow-list.test.ts`, `docs/cicd.md` -- publish the `card` tree and its push path; update pins and allow-list table.
+- [x] `test/share-page.test.ts` (new) -- run the plain-JS decoder against `test-fixtures/share-link-v1.json` and every failure class; assert no external/CDN references, EN/IT copy, and allow-listed references.
 
 **Acceptance Criteria:**
 
@@ -89,9 +90,52 @@ context:
 
 ## Implementation Notes
 
+### What changed
+
+- `docs/card/index.html` (new) — the share page on the site shell (`../style.css` + `card.css`): header with the landing page's language toggle (`data-language-button`, `data-active-language`, `mlc-landing-language`, `navigator.language`), the card (monogram on the shared colour with `getContrastForeground`, name, colour label only for a frozen key, white barcode panel with `<canvas>`, format label + selectable number, bearer notice), the actions block (`Open in Cardì` firing `cardi://card/import#<token>` set by the script after a successful decode, the existing store badges with the landing page's labels), the error card (§2.9) and the single-line footer. All copy from the design §5 web deck, EN and IT; dynamic strings live in the inline script's `COPY` table.
+- `docs/card/card.css` (new) — page styles from `docs/style.css` variables; the barcode panel is fixed `#ffffff` in both themes; `--color-primary-strong` fill on the Open button (5.37:1 light, 4.51:1 dark with white).
+- `docs/card/share-token.js` (new) — plain-ES5 UMD `CardShareToken`: `decodeShareToken` (the 18.2 contract — base64url of UTF-8 JSON, 8-hex CRC-32, four failure classes, unknown keys ignored, `f`/`i` verbatim), `KNOWN_BARCODE_FORMATS`, `isKnownBarcodeFormat`, `BWIPJS_FORMAT_MAP` (the six bcids of `BarcodeRenderer.tsx`), `CARD_COLORS`, `DEFAULT_CARD_COLOR`, `getContrastForeground` (the app's luminance approximation and 0.5 threshold) and `buildImportUrl` (the one `cardi://` scheme).
+- `docs/card/bwip-js.min.js` (new) — bwip-js 4.10.1's browser UMD build (`dist/bwip-js-min.js` of the npm package, matching `@bwip-js/react-native` 4.10.1), stored **prettier-formatted** so `yarn format:check` passes without touching `.prettierignore`; `docs/card/bwip-js.LICENSE.txt` carries its MIT licence.
+- `.github/workflows/site-deploy.yml` — `docs/card/**` added to the push `paths:`, `SITE_TREES: 'assets card'`, and the verify step fetches `https://cardiapp.eu/card/` and compares it byte-for-byte with `docs/card/index.html`.
+- `test/site-allow-list.test.ts` — `SITE_TREES` pin `['assets', 'card']`, publishes-pin for `card/index.html` + `card/share-token.js`, `card/index.html` in the `links only to files on the allow-list` matrix.
+- `docs/cicd.md` — allow-list table gains the `card/**` row; the "Stories 18.8 and 18.10 extend it" sentence now names only 18.10 and notes the `/card/` live verify.
+- `eslint.config.mjs` — global ignore `docs/**/*.js` (plain ES5 browser script + vendored bundle; prettier still formats them; behaviour is pinned by `test/share-page.test.ts`).
+- `package.json` — `jsdom` ^20.0.0 and `@types/jsdom` ^20.0.0 devDependencies (already in `yarn.lock` as `jest-environment-jsdom`'s transitive dependencies; no lock change).
+- `test/share-page.test.ts` (new) — 49 tests: the fixture tokens byte-for-byte, the 12 failure cases, the constants; the page itself run in jsdom (valid card, badges, all six formats → bcid/label, unknown format block, unknown brand/colour, six error cases, bwip-js throw → error card, IT stored/navigator + toggle persist, IT error copy, full EN/IT deck strings); the vendored bundle drawing all six formats as SVG (and rejecting an invalid EAN-13); and the static guards (no external/CDN assets, no `console.`, no fetch/XHR/sendBeacon, no brand logo, licences).
+
+### Evidence
+
+- `npx jest test/site-allow-list.test.ts test/share-page.test.ts --no-coverage` → 2 suites / 68 tests passed (49 share-page + 19 allow-list; after review round 2 fixes).
+- `yarn install --frozen-lockfile`, `yarn typecheck`, `yarn lint`, `yarn format:check` → exit 0 (no `yarn.lock` change).
+- Full `yarn test` → 245 suites / 5122 tests passed (after review round 2 fixes; one earlier run showed a single `CardForm.test.tsx` red under load, green when re-run alone — 37/37 — and on both subsequent full runs).
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+### Code review loop — round 1 (2026-12-28): `VERDICT: CHANGES_REQUESTED` (6 findings)
+
+1. **Heading order: header brand was `<h1>`, card name `<h2>`** (`docs/card/index.html`) — fixed: the brand lockup is a `<span class="site-title">`; `#share-name` and `#share-error-title` are the page's `<h1>`s; test asserts `.site-header h1` is absent and both titles are `H1`.
+2. **Error card missing `role="alert"`** (`docs/card/index.html`) — fixed: `role="alert"` on `#share-error`; asserted in every error-card test.
+3. **Number lines were `<p>` with `user-select: text`** (`docs/card/index.html`, `card.css`) — fixed: `<code class="share-number">` for both numbers, `user-select: all`; asserted (`tagName === 'CODE'`, CSS rule present).
+4. **Error icon was a bare `!` in a badge** (`docs/card/index.html`, `card.css`) — fixed: inline muted triangle-alert SVG (lucide path, 40 px, `stroke="currentColor"`, `--color-text-muted`), no circular badge; test asserts `#share-error svg`.
+5. **Vendored bundle never exercised; fixture EAN-13 `1234567890123` has an invalid check digit** (`test/share-page.test.ts`) — fixed: the page tests build their own tokens with the valid `1234567890128`; a new describe loads the real `bwip-js.min.js` in a `vm` context (with `atob`/`btoa` shims for its embedded fonts) and draws all six formats through `toSVG`, and asserts an invalid EAN-13 value throws.
+6. **Deploy order: tree mirror ran before the stylesheet `put`, so `/card/` could go live before `style.css`** (`.github/workflows/site-deploy.yml`) — fixed: the lftp script now emits the non-HTML `SITE_FILES` (`style.css`, `.htaccess`) first, then the tree mirrors, then the HTML pages.
+
+### Code review loop — round 2 (2026-12-28): `VERDICT: CHANGES_REQUESTED` (4 findings)
+
+1. **`card` as a required tree broke rollbacks to refs older than 18.8** (`.github/workflows/site-deploy.yml`) — fixed: new `SITE_OPTIONAL_TREES: 'card'` (staged and mirrored when present, otherwise a notice leaves the live copy in place, as `.htaccess`); `SITE_TREES` is back to `assets`; `test/site-allow-list.test.ts` pins the split and adds "stages a ref older than Story 18.8 without the optional card tree (rollback)".
+2. **Rollback docs ignored `docs/card`** (`docs/cicd.md`) — fixed: `docs/card` added to the `git log` candidate paths and the absent-tree behaviour stated.
+3. **`${SITE_URL}card/` missed the slash** (`.github/workflows/site-deploy.yml` verify step) — fixed to `${SITE_URL}/card/` in both messages.
+4. **State comment overstated the token guarantee** (`docs/card/index.html`) — fixed: the token is kept only so the Open link's `href` can carry it, after a successful decode; never in DOM text, logs or requests.
+
+### Code review loop — round 3 (2026-12-28): `VERDICT: APPROVED`
+
+Round 2 fixes verified (optional `card` tree with rollback test, rollback docs, `/card/` URL, state comment); code review loop converged; QA review loop round 1 launched.
+
+### QA review loop — round 1 (2026-12-28): `VERDICT: APPROVED`
+
+Every I/O-matrix row and AC1–AC5 mapped to named passing tests or inspection (six formats through the real bundle and the page, all error classes, unknown brand/format, language store/detect/toggle, token never in DOM text or requests, allow-list + rollback staging); targeted 2 suites / 68 tests, typecheck/lint/format exit 0. Real browser/phone visual check, till scan and the live deploy recorded as not-checked. Non-blocking copy nits (test count in Implementation Notes, `SITE_OPTIONAL_TREES` in the `docs/cicd.md` variable list) fixed. Both loops converged.
 
 ## Verification
 

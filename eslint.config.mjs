@@ -481,7 +481,12 @@ export default [
       'babel.config.js',
       'babel.config.test.js',
       'jest.setup.js',
-      'supabase/functions/**'
+      'supabase/functions/**',
+      // The public site's browser scripts (Story 18.8): docs/card/share-token.js is plain ES5
+      // UMD meant to load from a <script> tag with no build step, and bwip-js.min.js is the
+      // vendored upstream bundle. Prettier still formats both; these TS-oriented rules do not
+      // apply, and the page's own behaviour is pinned by test/share-page.test.ts.
+      'docs/**/*.js'
     ]
   }
 ];

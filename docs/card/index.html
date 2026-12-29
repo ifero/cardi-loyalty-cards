@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en" data-active-language="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cardì</title>
+    <meta name="description" content="A card shared with Cardì." />
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="card.css" />
+  </head>
+  <body>
+    <div class="page-shell card-page">
+      <header class="site-header">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="../assets/cardi-mark-inline.svg" alt="" />
+          </span>
+          <span class="site-title">Cardì</span>
+        </div>
+
+        <div
+          class="language-toggle"
+          role="group"
+          aria-label="Language selector"
+          data-aria-label-en="Language selector"
+          data-aria-label-it="Selettore lingua"
+        >
+          <button
+            class="language-button is-selected"
+            type="button"
+            data-language-button="en"
+            aria-pressed="true"
+          >
+            EN
+          </button>
+          <button
+            class="language-button"
+            type="button"
+            data-language-button="it"
+            aria-pressed="false"
+          >
+            IT
+          </button>
+        </div>
+      </header>
+
+      <main class="card-main">
+        <section class="share-card" id="share-card" hidden>
+          <div class="share-identity">
+            <span class="share-monogram" id="share-monogram" aria-hidden="true"></span>
+            <div class="share-identity-copy">
+              <h1 class="share-name" id="share-name"></h1>
+              <p class="share-color" id="share-color" hidden></p>
+            </div>
+          </div>
+
+          <div class="share-barcode-block" id="share-barcode-block">
+            <div class="share-barcode-panel">
+              <canvas id="share-barcode-canvas" role="img" aria-label=""></canvas>
+            </div>
+            <p class="share-format" id="share-format"></p>
+            <code class="share-number" id="share-number"></code>
+          </div>
+
+          <div class="share-unknown-block" id="share-unknown-block" hidden>
+            <code class="share-number share-number-large" id="share-unknown-number"></code>
+            <p class="share-hint" id="share-unknown-hint"></p>
+          </div>
+
+          <p class="share-bearer">
+            <span class="lang-en">Anyone with this link can see and use this card number.</span>
+            <span class="lang-it"
+              >Chiunque abbia questo link può vedere e usare questo numero di carta.</span
+            >
+          </p>
+        </section>
+
+        <section class="share-card share-error-card" id="share-error" role="alert" hidden>
+          <span class="share-error-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="40"
+              height="40"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </svg>
+          </span>
+          <h1 class="share-error-title" id="share-error-title"></h1>
+          <p class="share-error-body" id="share-error-body"></p>
+          <a class="share-button share-button-secondary" href="../index.html">
+            <span class="lang-en">Go to Cardì</span>
+            <span class="lang-it">Vai a Cardì</span>
+          </a>
+        </section>
+
+        <div class="share-actions" id="share-actions" hidden>
+          <a class="share-button share-open-button" id="share-open" href="#">
+            <span class="lang-en">Open in Cardì</span>
+            <span class="lang-it">Apri in Cardì</span>
+          </a>
+
+          <div
+            class="share-badges"
+            role="group"
+            aria-label="Store links"
+            data-aria-label-en="Store links"
+            data-aria-label-it="Link agli store"
+          >
+            <a
+              class="store-link"
+              href="https://apps.apple.com/app/id6759060240"
+              data-store-link="app-store"
+              data-store-label-en="Download on the App Store"
+              data-store-label-it="Scarica su App Store"
+            >
+              <img
+                class="lang-en"
+                src="../assets/badges/app-store.svg"
+                alt="Download on the App Store"
+              />
+              <img
+                class="lang-it"
+                src="../assets/badges/app-store-it.svg"
+                alt="Scarica su App Store"
+              />
+            </a>
+            <a
+              class="store-link"
+              href="https://play.google.com/store/apps/details?id=com.iferoporefi.myloyaltycards"
+              data-store-link="google-play"
+              data-store-label-en="Get it on Google Play"
+              data-store-label-it="Disponibile su Google Play"
+            >
+              <img
+                class="lang-en"
+                src="../assets/badges/google-play.svg"
+                alt="Get it on Google Play"
+              />
+              <img
+                class="lang-it"
+                src="../assets/badges/google-play-it.svg"
+                alt="Disponibile su Google Play"
+              />
+            </a>
+          </div>
+        </div>
+      </main>
+
+      <footer class="site-footer card-footer">
+        <a class="footer-link" href="../index.html">
+          <span class="lang-en">Cardì — your loyalty cards in one place</span>
+          <span class="lang-it">Cardì — le tue carte fedeltà in un posto solo</span>
+        </a>
+      </footer>
+    </div>
+
+    <script src="share-token.js"></script>
+    <script src="bwip-js.min.js"></script>
+    <script>
+      (function () {
+        var ShareToken = window.CardShareToken;
+
+        var COPY = {
+          en: {
+            formatLabels: {
+              CODE128: 'Code 128 (Universal)',
+              EAN13: 'EAN-13 (Retail)',
+              EAN8: 'EAN-8 (Compact)',
+              QR: 'QR Code',
+              CODE39: 'Code 39 (Industrial)',
+              UPCA: 'UPC-A (North America)'
+            },
+            colors: {
+              blue: 'Deep blue',
+              red: 'Red',
+              green: 'Green',
+              orange: 'Yellow',
+              grey: 'Azure'
+            },
+            errorTitle: "This link doesn't work",
+            errorBody: 'This link is incomplete or damaged. Ask the sender to share it again.',
+            errorTitleVersion: 'Update the app to open this link',
+            errorBodyVersion:
+              'This card was shared from a newer version of Cardì. Update the app to open it.',
+            unknownHint: 'Update the app to display this code',
+            barcodeAlt: '{{format}} barcode for {{name}}',
+            cardTitle: '{{name}} — Cardì'
+          },
+          it: {
+            formatLabels: {
+              CODE128: 'Code 128 (universale)',
+              EAN13: 'EAN-13 (vendita al dettaglio)',
+              EAN8: 'EAN-8 (compatto)',
+              QR: 'Codice QR',
+              CODE39: 'Code 39 (industriale)',
+              UPCA: 'UPC-A (Nord America)'
+            },
+            colors: {
+              blue: 'Blu scuro',
+              red: 'Rosso',
+              green: 'Verde',
+              orange: 'Giallo',
+              grey: 'Azzurro'
+            },
+            errorTitle: 'Questo link non funziona',
+            errorBody:
+              "Il link è incompleto o danneggiato. Chiedi a chi te l'ha inviato di condividerlo di nuovo.",
+            errorTitleVersion: "Aggiorna l'app per aprire questo link",
+            errorBodyVersion:
+              "Questa carta è stata condivisa da una versione più recente di Cardì. Aggiorna l'app per aprirla.",
+            unknownHint: "Aggiorna l'app per visualizzare questo codice",
+            barcodeAlt: 'Codice a barre {{format}} per {{name}}',
+            cardTitle: '{{name}} — Cardì'
+          }
+        };
+
+        var languageButtons = document.querySelectorAll('[data-language-button]');
+        var localizedNodes = document.querySelectorAll('.lang-en, .lang-it');
+        var storeLinks = document.querySelectorAll('[data-store-link]');
+        var localizedLabels = document.querySelectorAll('[data-aria-label-en][data-aria-label-it]');
+
+        var cardEl = document.getElementById('share-card');
+        var errorEl = document.getElementById('share-error');
+        var actionsEl = document.getElementById('share-actions');
+        var monogramEl = document.getElementById('share-monogram');
+        var nameEl = document.getElementById('share-name');
+        var colorEl = document.getElementById('share-color');
+        var barcodeBlockEl = document.getElementById('share-barcode-block');
+        var barcodeCanvas = document.getElementById('share-barcode-canvas');
+        var formatEl = document.getElementById('share-format');
+        var numberEl = document.getElementById('share-number');
+        var unknownBlockEl = document.getElementById('share-unknown-block');
+        var unknownNumberEl = document.getElementById('share-unknown-number');
+        var unknownHintEl = document.getElementById('share-unknown-hint');
+        var errorTitleEl = document.getElementById('share-error-title');
+        var errorBodyEl = document.getElementById('share-error-body');
+        var openLink = document.getElementById('share-open');
+
+        // The decoded card and the current failure, if any. The token is kept only so the Open
+        // link's href can carry it, and only after a successful decode: it never enters the DOM
+        // text, a log or any network request.
+        var state = { token: null, payload: null, error: null };
+
+        function currentLanguage() {
+          return document.documentElement.dataset.activeLanguage === 'it' ? 'it' : 'en';
+        }
+
+        function readStoredLanguage() {
+          try {
+            return window.localStorage.getItem('mlc-landing-language');
+          } catch (error) {
+            return null;
+          }
+        }
+
+        function writeStoredLanguage(language) {
+          try {
+            window.localStorage.setItem('mlc-landing-language', language);
+          } catch (error) {
+            return;
+          }
+        }
+
+        function detectInitialLanguage() {
+          var stored = readStoredLanguage();
+          if (stored === 'en' || stored === 'it') {
+            return stored;
+          }
+          return navigator.language && navigator.language.toLowerCase().indexOf('it') === 0
+            ? 'it'
+            : 'en';
+        }
+
+        function fill(template, values) {
+          var output = template;
+          Object.keys(values).forEach(function (key) {
+            output = output.split('{{' + key + '}}').join(values[key]);
+          });
+          return output;
+        }
+
+        function showError(reason) {
+          state.payload = null;
+          state.token = null;
+          state.error = reason;
+          render();
+        }
+
+        function showCard(token, payload) {
+          state.token = token;
+          state.payload = payload;
+          state.error = null;
+          render();
+        }
+
+        function renderCard(language) {
+          var payload = state.payload;
+          var copy = COPY[language];
+          var token = state.token;
+          var colorKnown =
+            payload.c !== null &&
+            Object.prototype.hasOwnProperty.call(ShareToken.CARD_COLORS, payload.c);
+          var colorKey = colorKnown ? payload.c : ShareToken.DEFAULT_CARD_COLOR;
+          var field = ShareToken.CARD_COLORS[colorKey];
+          var name = payload.n;
+          var firstLetter = name.trim().charAt(0).toUpperCase() || 'C';
+
+          monogramEl.textContent = firstLetter;
+          monogramEl.style.backgroundColor = field;
+          monogramEl.style.color = ShareToken.getContrastForeground(field);
+          nameEl.textContent = name;
+
+          if (colorKnown) {
+            colorEl.textContent = copy.colors[colorKey];
+            colorEl.hidden = false;
+          } else {
+            colorEl.textContent = '';
+            colorEl.hidden = true;
+          }
+
+          if (ShareToken.isKnownBarcodeFormat(payload.f)) {
+            var formatLabel = copy.formatLabels[payload.f];
+            var options = {
+              bcid: ShareToken.BWIPJS_FORMAT_MAP[payload.f],
+              text: payload.b,
+              scale: payload.f === 'QR' ? 4 : 3,
+              includetext: false,
+              backgroundcolor: 'FFFFFF',
+              barcolor: '000000',
+              paddingwidth: 10,
+              paddingheight: 10
+            };
+            if (payload.f !== 'QR') {
+              options.height = 16;
+            }
+            try {
+              window.bwipjs.toCanvas(barcodeCanvas, options);
+            } catch (error) {
+              // A known format with a value bwip-js cannot draw: a friendly page, never a blank.
+              showError('unrenderable');
+              return;
+            }
+            barcodeBlockEl.hidden = false;
+            unknownBlockEl.hidden = true;
+            formatEl.textContent = formatLabel;
+            numberEl.textContent = payload.b;
+            barcodeCanvas.setAttribute(
+              'aria-label',
+              fill(copy.barcodeAlt, { format: formatLabel, name: name })
+            );
+          } else {
+            barcodeBlockEl.hidden = true;
+            unknownBlockEl.hidden = false;
+            unknownNumberEl.textContent = payload.b;
+            unknownHintEl.textContent = copy.unknownHint;
+          }
+
+          openLink.setAttribute('href', ShareToken.buildImportUrl(token));
+          document.title = fill(copy.cardTitle, { name: name });
+          cardEl.hidden = false;
+          actionsEl.hidden = false;
+          errorEl.hidden = true;
+        }
+
+        function renderError(language) {
+          var copy = COPY[language];
+          var isVersion = state.error === 'unsupported-version';
+
+          errorTitleEl.textContent = isVersion ? copy.errorTitleVersion : copy.errorTitle;
+          errorBodyEl.textContent = isVersion ? copy.errorBodyVersion : copy.errorBody;
+          document.title = 'Cardì';
+          cardEl.hidden = true;
+          actionsEl.hidden = true;
+          errorEl.hidden = false;
+        }
+
+        function render() {
+          var language = currentLanguage();
+          localizedNodes.forEach(function (node) {
+            var shouldShow = node.classList.contains('lang-' + language);
+            node.hidden = !shouldShow;
+            node.setAttribute('aria-hidden', shouldShow ? 'false' : 'true');
+          });
+          languageButtons.forEach(function (button) {
+            var isSelected = button.dataset.languageButton === language;
+            button.classList.toggle('is-selected', isSelected);
+            button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+          });
+          localizedLabels.forEach(function (node) {
+            var label = language === 'it' ? node.dataset.ariaLabelIt : node.dataset.ariaLabelEn;
+            node.setAttribute('aria-label', label);
+          });
+          storeLinks.forEach(function (link) {
+            var label = language === 'it' ? link.dataset.storeLabelIt : link.dataset.storeLabelEn;
+            link.setAttribute('aria-label', label);
+          });
+
+          if (state.error) {
+            renderError(language);
+          } else if (state.payload) {
+            renderCard(language);
+          }
+        }
+
+        function setLanguage(language) {
+          document.documentElement.lang = language;
+          document.documentElement.dataset.activeLanguage = language;
+          render();
+        }
+
+        languageButtons.forEach(function (button) {
+          button.addEventListener('click', function () {
+            var nextLanguage = button.dataset.languageButton;
+            setLanguage(nextLanguage);
+            writeStoredLanguage(nextLanguage);
+          });
+        });
+
+        function decodeFromHash() {
+          var hash = window.location.hash || '';
+          var token = hash.length > 1 ? hash.slice(1) : '';
+          if (token === '') {
+            showError('malformed-base64');
+            return;
+          }
+          var result = ShareToken.decodeShareToken(token);
+          if (!result.ok) {
+            showError(result.reason);
+            return;
+          }
+          showCard(token, result.payload);
+        }
+
+        setLanguage(detectInitialLanguage());
+        decodeFromHash();
+        // A second link opened in this tab only changes the fragment: the browser does not reload.
+        window.addEventListener('hashchange', decodeFromHash);
+      })();
+    </script>
+  </body>
+</html>

@@ -24,6 +24,7 @@ on:
       - 'docs/style.css'
       - 'docs/.htaccess'
       - 'docs/assets/**'
+      - 'docs/card/**'
       - '.github/pages-redirect-stubs/**'
       - '.github/workflows/site-deploy.yml'
 
@@ -60,6 +61,10 @@ jobs:
       SITE_OPTIONAL_FILES: '.htaccess'
       # Whole trees, minus files named in SITE_TREE_EXCLUDE.
       SITE_TREES: 'assets'
+      # Trees that may be absent at an older ref (rollback): staged and mirrored when present,
+      # otherwise the live copy is left in place — as SITE_OPTIONAL_FILES. card/ is the public
+      # share page (Story 18.8), served at https://cardiapp.eu/card/.
+      SITE_OPTIONAL_TREES: 'card'
       SITE_TREE_EXCLUDE: 'README.md'
       # ──────────────────────────────────────────────────────────────────────────────────────
       SITE_URL: 'https://cardiapp.eu'
@@ -113,6 +118,19 @@ jobs:
                 cp "$src/$path" "_site/$path"
               done
           done
+          for tree in $SITE_OPTIONAL_TREES; do
+            if [ ! -d "$src/$tree" ]; then
+              echo "::notice::docs/$tree/ is absent at this ref; the live copy is left in place."
+              continue
+            fi
+            links="$(cd "$src" && find "$tree" -type l)"
+            [ -z "$links" ] || { echo "::error::Symlinks in docs/$tree/ are not allowed:"; echo "$links"; exit 1; }
+            (cd "$src" && find "$tree" -type f "${excludes[@]}" -print0) |
+              while IFS= read -r -d '' path; do
+                mkdir -p "_site/$(dirname "$path")"
+                cp "$src/$path" "_site/$path"
+              done
+          done
 
           echo "Staged from $(git -C source rev-parse HEAD):"
           (cd _site && find . -type f | sort)
@@ -145,9 +163,9 @@ jobs:
           printf '%s\n' "$OVH_SFTP_KNOWN_HOSTS" > "$known_hosts"
           chmod 600 "$known_hosts"
 
-          # Order matters: trees and the stylesheet first, the pages last, so a page never goes
-          # live before what it references. `mirror --delete` is scoped to each allow-listed tree:
-          # nothing outside the allow-list in the site root (or above it) is ever deleted.
+          # Tree and asset rules, stylesheets first, then the trees, then the pages last, so a
+          # page never goes live before what it references. `mirror --delete` is scoped to each
+          # allow-listed tree: nothing outside the allow-list in the site root is ever deleted.
           script="$RUNNER_TEMP/deploy.lftp"
           {
             echo "set cmd:fail-exit yes"
@@ -158,9 +176,6 @@ jobs:
             echo "set sftp:connect-program \"ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts\""
             echo "open --env-password -u \"$OVH_SFTP_USER\" \"sftp://$OVH_SFTP_HOST\""
             echo "cd \"$SITE_ROOT\""
-            for tree in $SITE_TREES; do
-              echo "mirror --reverse --delete --transfer-all --no-perms --verbose \"_site/$tree\" \"$tree\""
-            done
             pages=()
             for f in $SITE_FILES $SITE_OPTIONAL_FILES; do
               [ -f "_site/$f" ] || continue
@@ -168,6 +183,10 @@ jobs:
                 *.html) pages+=("$f") ;;
                 *) echo "put \"_site/$f\" -o \"$f\"" ;;
               esac
+            done
+            for tree in $SITE_TREES $SITE_OPTIONAL_TREES; do
+              [ -d "_site/$tree" ] || continue
+              echo "mirror --reverse --delete --transfer-all --no-perms --verbose \"_site/$tree\" \"$tree\""
             done
             for f in "${pages[@]}"; do echo "put \"_site/$f\" -o \"$f\""; done
           } > "$script"
@@ -185,6 +204,14 @@ jobs:
             cmp "_site/$f" "$RUNNER_TEMP/live" || { echo "::error::$SITE_URL/$path differs from docs/$f"; exit 1; }
             echo "OK  $SITE_URL/$path"
           done
+
+          # The share page (Story 18.8) rides the card/ tree; prove it reached the host too.
+          if [ -f _site/card/index.html ]; then
+            fetch "$SITE_URL/card/" -o "$RUNNER_TEMP/live-card"
+            cmp "_site/card/index.html" "$RUNNER_TEMP/live-card" ||
+              { echo "::error::${SITE_URL}/card/ differs from docs/card/index.html"; exit 1; }
+            echo "OK  ${SITE_URL}/card/"
+          fi
 
           # HTTP and www must 301 to the HTTPS apex (docs/.htaccess); the HTTPS apex must not redirect.
           expect_redirect() {
