@@ -37,6 +37,16 @@ const PATCH_SUFFIX = '.patch';
  */
 const EXPECTED_PATCHES = [
   {
+    patchFile: `burnt+0.13.0${PATCH_SUFFIX}`,
+    packageName: 'burnt',
+    patchedFile: path.join('ios', 'Burnt.podspec'),
+    marker: ":ios, '16.4'",
+    reason:
+      'Story 16.19: Burnt.podspec declares an iOS 13.0 floor while BurntModule.swift does ' +
+      '`import ExpoModulesCore` (16.4 minimum on SDK 58), so an unpatched pod fails to compile. ' +
+      'Upstream PR #60 is unmerged; `burnt` stays at 0.13.0.'
+  },
+  {
     patchFile: `react-native-image-code-scanner+1.1.3${PATCH_SUFFIX}`,
     packageName: 'react-native-image-code-scanner',
     patchedFile: path.join('ios', 'ImageCodeScanner.swift'),

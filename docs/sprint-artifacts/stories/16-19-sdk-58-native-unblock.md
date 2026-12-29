@@ -2,7 +2,8 @@
 title: 'SDK 58 native unblock — apple-targets v5, burnt, and watch connectivity'
 type: 'chore'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '63387bf2ea72e4133846c08e21d8fdad6ebf4e95'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -59,10 +60,10 @@ context:
 
 **Execution:**
 
-- [ ] `package.json:64` -- apple-targets `^5.0.0` + lockfile -- SDK 56+ prebuild.
-- [ ] `patches/burnt+0.13.0.patch`, `scripts/verify-native-patches.mjs:38-50` -- podspec to 16.4 (`npx patch-package burnt`), register marker -- unblocks compile, no silent drop.
-- [ ] `targets/watch-widget/generated.entitlements`, `.gitignore` -- delete stale copy, ignore -- v5 owns it.
-- [ ] Build and device -- prebuild, `pod install`, `yarn watch:build`; paired iPhone + Watch: card push, `requestCards`, `CARD_USED`.
+- [x] `package.json:64` -- apple-targets `^5.0.0` + lockfile -- SDK 56+ prebuild.
+- [x] `patches/burnt+0.13.0.patch`, `scripts/verify-native-patches.mjs:38-50` -- podspec to 16.4 (`npx patch-package burnt`), register marker -- unblocks compile, no silent drop.
+- [x] `targets/watch-widget/generated.entitlements`, `.gitignore` -- delete stale copy, ignore -- v5 owns it.
+- [ ] Build and device -- prebuild, `pod install`, `yarn watch:build`; paired iPhone + Watch: card push, `requestCards`, `CARD_USED`. (prebuild run on this Linux host with `--no-install`; `pod install` / `yarn watch:build` / device proof pending — needs a Mac and a paired device, and the story's CI ad-hoc build is the planned route)
 
 **Acceptance Criteria:**
 
@@ -71,6 +72,35 @@ context:
 - Given watch connectivity 1.1.0 on RN 0.88, when run paired, then card push, `requestCards`, and `CARD_USED` work.
 
 ## Implementation Notes
+
+### What changed
+
+- `package.json:64` + `yarn.lock` — `@bacons/apple-targets` `^4.0.6` → `^5.0.0` (resolved 5.0.0).
+- `patches/burnt+0.13.0.patch` (new) — `ios/Burnt.podspec` `s.platform = :ios, '13.0'` → `'16.4'`; generated with `yarn patch-package burnt`. `burnt` stays 0.13.0 (npm latest, upstream PR #60 unmerged).
+- `scripts/verify-native-patches.mjs` — registered the burnt patch (`patchedFile: ios/Burnt.podspec`, marker `:ios, '16.4'`, reason in the entry).
+- `.gitignore` — ignores `targets/watch-widget/generated.entitlements`; the tracked `targets/watch-widget/generated.entitlements` deleted (v5 writes to `ios/.targets/<productName>/generated.entitlements`).
+
+### Facts verified against the installed packages
+
+- `node_modules/@bacons/apple-targets@5.0.0` `build/entitlements.js`: `GENERATED_ENTITLEMENTS_FILE_NAME = "generated.entitlements"`, path `ios/<TARGET_GENERATED_DIR>/<productName>/generated.entitlements`, `CODE_SIGN_ENTITLEMENTS = .targets/<productName>/generated.entitlements`; a source-dir `generated.entitlements` triggers a warning (the deleted tracked copy).
+- `node_modules/expo-modules-core/ExpoModulesCore.podspec:53-57`: `:ios => '16.4'` (RN 0.88.2 `min_ios_version_supported` = `15.1`) — the 16.4 floor the burnt podspec now declares.
+
+### Evidence
+
+- `yarn check:native-patches` → exit 0, `OK — 2 native patch(es) verified as applied.`
+- `CI=1 npx expo prebuild --clean --platform ios --no-install` → exit 0 on this Linux host; `ios/.targets/watch/generated.entitlements` and `ios/.targets/watchwidget/generated.entitlements` written, both carrying `group.com.iferoporefi.myloyaltycards.watch-complication`, `CODE_SIGN_ENTITLEMENTS = .targets/watch/generated.entitlements` / `.targets/watchwidget/generated.entitlements` in `ios/Cardi.xcodeproj/project.pbxproj`, and no source-dir copies.
+- `yarn typecheck`, `yarn lint`, `yarn format:check` → exit 0; full `yarn test` → 238 suites / 4996 tests passed.
+
+### Review loops
+
+- **Code review loop — round 1 (2026-12-27): `VERDICT: CHANGES_REQUESTED`**, 1 finding, verified true and fixed: the new `patches/burnt+0.13.0.patch` was untracked and so absent from the review diff — `git add -N`'d so it enters the change set. Diff rewritten; round 2 launched.
+- **Code review loop — round 2 (2026-12-27): `VERDICT: APPROVED`** — code review loop converged; QA review loop round 1 launched.
+- **QA review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — every I/O-matrix row and AC mapped to its evidence (`yarn check:native-patches` exit 0 with marker `:ios, '16.4'` in the installed podspec; prebuild-generated entitlements and `CODE_SIGN_ENTITLEMENTS` inspected; `core/watch-connectivity.test.ts` 42 tests; watch connectivity 1.1.0 unchanged; boundary checks on `app.json`/tracker clean). Compile and paired-device proof remain pending Mac/device as recorded. Both loops converged.
+
+### Pending
+
+- `pod install`, `yarn watch:build`, and the paired-device proof (card push, `requestCards`, `CARD_USED`) cannot run on this Linux host: pending a Mac / the story's CI ad-hoc build.
+- No source edits to `targets/watch*/expo-target.config.js` were needed (both already declare the app-group entitlement); watch connectivity stays 1.1.0 as decided.
 
 ## Spec Change Log
 

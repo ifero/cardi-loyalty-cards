@@ -104,6 +104,22 @@ const localPlugin = {
   }
 };
 
+// Story 16.16: Hermes ships only a partial `Intl` (16.15's production crash was an undefined
+// `Intl.RelativeTimeFormat`). shared/i18n/intl-polyfill.ts covers Locale, PluralRules,
+// RelativeTimeFormat and getCanonicalLocales; any other `Intl.*` API is undefined on Hermes
+// until someone polyfills it too, so it is banned here — `yarn lint` says so before a device
+// does. test/intl-polyfill-lint-guard.test.ts holds the rule to its cases.
+const UNPOLYFILLED_INTL = [
+  'Collator',
+  'DateTimeFormat',
+  'DisplayNames',
+  'DurationFormat',
+  'ListFormat',
+  'NumberFormat',
+  'Segmenter',
+  'supportedValuesOf'
+];
+
 // Story 22.2: Lucide is the system's one outline icon family, imported one icon per module —
 // `lucide-react-native/icons/<name>` — because its package root re-exports every icon and Metro
 // does not tree-shake it, so a root import ships them all. Type-only imports load nothing and stay
@@ -161,6 +177,14 @@ export default [
       // (core/utils/logger.ts) is the single sanctioned logging sink so that
       // production errors are routed to Sentry and dev noise is gated.
       'no-console': 'error',
+      'no-restricted-properties': [
+        'error',
+        ...UNPOLYFILLED_INTL.map((property) => ({
+          object: 'Intl',
+          property,
+          message: `Intl.${property} is not polyfilled for Hermes (Story 16.16): add its FormatJS polyfill to shared/i18n/intl-polyfill.ts, or use Locale, PluralRules, RelativeTimeFormat or getCanonicalLocales.`
+        }))
+      ],
       'no-restricted-imports': ['error', { paths: [LUCIDE_ROOT_IMPORT] }],
       // React hook correctness. Until now NEITHER of these ran, so `yarn lint`
       // and CI gave zero assurance about the ~178 dependency-array hook call

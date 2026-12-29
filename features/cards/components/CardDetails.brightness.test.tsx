@@ -15,7 +15,7 @@
  * hook — and `CardDetails` renders the REAL `BarcodeFlash`. Both the screen's and
  * the overlay's `useBrightness` instances are real, and they talk to one mocked
  * `expo-brightness`. Assertions are on the actual `setBrightnessAsync` sequence React's
- * effect scheduling produces. Only the leaves that cannot run under jsdom are stubbed.
+ * effect scheduling produces. Only the leaves that cannot run in the React Native Jest environment are stubbed.
  *
  * What it protects: the phone must never be left at 100 % brightness after the user
  * walks away from a card, and must never drop out of full brightness while a barcode

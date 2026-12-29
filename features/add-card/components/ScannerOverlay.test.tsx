@@ -293,7 +293,10 @@ describe('ScannerOverlay', () => {
     });
 
     it.each([
-      ['Camera component could not be rendered - is there any other instance running?', 'in-use'],
+      [
+        'Camera could not be started, it may be unavailable or in use by another app: CameraAlreadyInUse',
+        'in-use'
+      ],
       ['Camera permissions not granted - component could not be rendered.', 'permission'],
       ['Camera session was reset', 'session-reset'],
       ['Camera could not be started - The operation could not be completed', 'start-failed'],

@@ -7,7 +7,7 @@
  * insets — so the form is checked against the roles the app paints.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput } from 'react-native';
 
@@ -47,7 +47,7 @@ const renderForm = (props: Partial<CardFormProps> = {}) => {
   };
 };
 
-const flat = (node: { props: { style: unknown } }) =>
+const flat = (node: { props: { style?: unknown } }) =>
   StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
 /** The ancestor of `testID` rendered by the component `type`, if there is one. */
@@ -248,17 +248,19 @@ describe('CardForm', () => {
         expect(screen.getByTestId('barcode-input-error')).toBeTruthy();
       });
 
-      fireEvent.changeText(screen.getByTestId('card-name-input'), 'Gym');
-      await waitFor(() => {
-        expect(screen.queryByTestId('card-name-input-error')).toBeNull();
+      // React 19.3 defers the async resolver's state update out of the fireEvent act; wrapping
+      // the change in act flushes it, as the next real render would.
+      await act(async () => {
+        fireEvent.changeText(screen.getByTestId('card-name-input'), 'Gym');
       });
+      expect(screen.queryByTestId('card-name-input-error')).toBeNull();
       // The barcode was not touched, so it still errs.
       expect(screen.getByTestId('barcode-input-error')).toBeTruthy();
 
-      fireEvent.changeText(screen.getByTestId('card-name-input'), '');
-      await waitFor(() => {
-        expect(screen.getByText('Card name is required')).toBeTruthy();
+      await act(async () => {
+        fireEvent.changeText(screen.getByTestId('card-name-input'), '');
       });
+      expect(screen.getByText('Card name is required')).toBeTruthy();
     });
   });
 

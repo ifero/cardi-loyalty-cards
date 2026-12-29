@@ -13,7 +13,7 @@ module.exports = function (api) {
         { root: 'app', autoProcessImports: ['react-native-unistyles'] }
       ],
       // Reanimated plugin MUST remain last.
-      'react-native-reanimated/plugin'
+      'react-native-worklets/plugin'
     ]
   };
 };

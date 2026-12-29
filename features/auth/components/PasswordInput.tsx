@@ -2,7 +2,7 @@ import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, type TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 
 import { TextField } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme';
@@ -32,7 +32,7 @@ type PasswordInputProps = {
   onBlur?: () => void;
   autoComplete?: 'password' | 'new-password' | 'current-password';
   /** React 19 passes `ref` as a prop: it reaches the input, so a failed submit can focus it. */
-  ref?: React.Ref<TextInput>;
+  ref?: React.Ref<TextInputInstance>;
 };
 
 /**

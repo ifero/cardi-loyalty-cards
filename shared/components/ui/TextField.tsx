@@ -6,6 +6,7 @@ import {
   StyleProp,
   Text,
   TextInput,
+  type TextInputInstance,
   TextInputProps,
   View,
   ViewStyle
@@ -25,7 +26,7 @@ type TextFieldProps = {
   value: string;
   onChangeText: (value: string) => void;
   /** React 19 passes `ref` as a prop: it reaches the input, so a form library can focus it. */
-  ref?: React.Ref<TextInput>;
+  ref?: React.Ref<TextInputInstance>;
   placeholder?: string;
   error?: string;
   hasError?: boolean;

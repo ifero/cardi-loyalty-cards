@@ -130,7 +130,12 @@ interface ScannerOverlayProps {
 const classifyMountError = (
   message: string
 ): 'in-use' | 'permission' | 'session-reset' | 'start-failed' | 'other' => {
-  if (message.startsWith('Camera component could not be rendered')) return 'in-use';
+  if (
+    message.startsWith(
+      'Camera could not be started, it may be unavailable or in use by another app'
+    )
+  )
+    return 'in-use';
   if (message.startsWith('Camera permissions not granted')) return 'permission';
   if (message.startsWith('Camera session was reset')) return 'session-reset';
   if (message.startsWith('Camera could not be started')) return 'start-failed';
@@ -837,7 +842,7 @@ const styles = StyleSheet.create({
     gap: BANNER_GAP
   },
   processingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
     gap: SPACING.smMd,

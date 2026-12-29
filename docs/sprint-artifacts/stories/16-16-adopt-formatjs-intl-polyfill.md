@@ -2,7 +2,8 @@
 title: 'Adopt the FormatJS Intl polyfill and enforce it via lint'
 type: 'chore'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '3e36bbd5178fc477b37655f7afc5837862c05745'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -58,12 +59,12 @@ context:
 
 **Execution:**
 
-- [ ] `package.json`, `yarn.lock` -- add the four `@formatjs` packages.
-- [ ] `shared/i18n/intl-polyfill.ts`, `shared/i18n/intl-polyfill.test.ts` -- ordered imports/data; guard asserts APIs and Italian output.
-- [ ] `app/_layout.tsx` -- import polyfill first. Rationale: before any `Intl` consumer.
-- [ ] `eslint.config.mjs`, `test/intl-polyfill-lint-guard.test.ts` -- ban other `Intl.*`; subprocess proves fail/pass.
+- [x] `package.json`, `yarn.lock` -- add the four `@formatjs` packages.
+- [x] `shared/i18n/intl-polyfill.ts`, `shared/i18n/intl-polyfill.test.ts` -- ordered imports/data; guard asserts APIs and Italian output.
+- [x] `app/_layout.tsx` -- import polyfill first. Rationale: before any `Intl` consumer.
+- [x] `eslint.config.mjs`, `test/intl-polyfill-lint-guard.test.ts` -- ban other `Intl.*`; subprocess proves fail/pass.
 - [ ] Real iOS Hermes build -- verify Italian output, record bundle-size delta/method. Rationale: Jest-on-Node cannot prove Hermes.
-- [ ] `grep -rn 'Intl\.' app core shared features` plus `yarn lint`, `yarn typecheck`, `yarn format:check`, `yarn test:coverage`.
+- [x] `grep -rn 'Intl\.' app core shared features` plus `yarn lint`, `yarn typecheck`, `yarn format:check`, `yarn test:coverage`.
 
 **Acceptance Criteria:**
 
@@ -74,6 +75,17 @@ context:
 - Given all gates, when run, then they pass and the grep audit finds no unguarded `Intl` consumer.
 
 ## Implementation Notes
+
+- **Packages (exact):** `@formatjs/intl-getcanonicallocales 4.0.2`, `intl-locale 5.6.1`, `intl-pluralrules 8.0.0`, `intl-relativetimeformat 13.0.7` — all `"type": "module"` (ESM).
+- **Subpath `.js` required:** their `exports` maps list `./polyfill-force.js` and `./locale-data/*`, so the imports carry `.js` (`.../polyfill-force.js`, `.../locale-data/en.js`, `.../locale-data/it.js`).
+- **Jest needed two supporting changes** (both new files/lines, no behavior of its own):
+  - `jest.config.js` `transformIgnorePatterns` — `@formatjs` added to the allow list; without it Jest cannot parse the ESM packages.
+  - `babel.config.test.js` — `@babel/plugin-transform-class-static-block` added before the Reanimated plugin (the polyfill files use static class blocks, which the Jest preset does not lower); declared as a devDependency (`^7.27.1`, already in `yarn.lock` through `@babel/preset-env`).
+- **Behavior proven in Node against the real polyfill** (delete `Intl.RelativeTimeFormat` / `Intl.PluralRules` first, then load `shared/i18n/intl-polyfill.ts` — the shape of the 16.15 gap): both functions defined again; `new Intl.RelativeTimeFormat('it', { numeric: 'always' }).format(-5, 'minute')` → `5 minuti fa`; EN → `5 minutes ago`; `new Intl.PluralRules('it').select(1)` → `one`, `.select(5)` → `other`.
+- **Grep audit:** `grep -rn 'Intl\.' app core shared features` finds only the comment in `shared/i18n/intl-polyfill.ts` — no code consumer.
+- **Gates run:** `yarn typecheck`, `yarn lint`, `yarn format:check` all exit 0; `yarn test` and `yarn test:coverage` → 238 suites / 4996 tests pass (was 236 / 4992; +2 suites, +4 tests), coverage thresholds hold.
+- **Pending (not runnable on this host):** the real iOS Hermes build — output for `-5, 'minute'` and the bundle-size delta. Needs a Mac/device run before merge; Jest-on-Node cannot prove Hermes.
+- **Review loops (bmad-build custom):** device check skipped (the polyfill has no runnable app surface on this Linux host; the Hermes build is the pending check above). **Code review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** (fresh context-free reviewer on the diff; polyfill imports, ESLint guard, guard tests, Node proof all verified). **QA review loop — round 1 (2026-12-27): `VERDICT: APPROVED`** — every I/O-matrix row and AC mapped to a named passing test (polyfill-first runtime and layout guard tests, lint-guard test over all eight banned names, relative-time 13/13, grep audit clean); the iOS Hermes string and bundle-size delta stay pending on a Mac as recorded above. Both loops converged.
 
 ## Spec Change Log
 

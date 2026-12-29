@@ -46,7 +46,7 @@ const config: StorybookConfig = {
             // …and the app's Reanimated transform, LAST as there. Without it `useAnimatedStyle`
             // cannot see the shared values its updater reads, so on web a style is computed once
             // and never moves: the shared sheet stayed parked below the frame (Story 22.1).
-            'react-native-reanimated/plugin'
+            'react-native-worklets/plugin'
           ]
         }
       }
@@ -60,6 +60,12 @@ const config: StorybookConfig = {
       {
         find: 'expo-sqlite/kv-store',
         replacement: resolve(projectRoot, '.storybook/mocks/kv-store.ts')
+      },
+      // react-native-svg 15.16's web build imports `@react-native/assets-registry/registry`,
+      // which React Native 0.88 no longer ships — a no-op `getAssetByID` lets Vite resolve it.
+      {
+        find: '@react-native/assets-registry/registry',
+        replacement: resolve(projectRoot, '.storybook/mocks/assets-registry.ts')
       },
       { find: /^@\/(.*)$/, replacement: `${projectRoot}/$1` }
     ];
