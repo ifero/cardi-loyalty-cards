@@ -441,6 +441,8 @@
 
         setLanguage(detectInitialLanguage());
         decodeFromHash();
+        // A second link opened in this tab only changes the fragment: the browser does not reload.
+        window.addEventListener('hashchange', decodeFromHash);
       })();
     </script>
   </body>

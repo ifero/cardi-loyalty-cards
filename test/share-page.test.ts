@@ -319,6 +319,21 @@ describe('docs/card/index.html — the share page', () => {
     expect(document.body.textContent).not.toContain(token);
   });
 
+  it('shows the new card when a second link opens in the same tab', () => {
+    const { window, byId } = mount(`#${encodeShareToken(payload())}`);
+    const second = encodeShareToken(payload({ n: 'Bar Sport', b: '4006381333931' }));
+
+    window.location.hash = second;
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(byId('share-name').textContent).toBe('Bar Sport');
+    expect(byId('share-number').textContent).toBe('4006381333931');
+
+    window.location.hash = 'broken';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(byId('share-card').hidden).toBe(true);
+    expect(byId('share-error').hidden).toBe(false);
+  });
+
   it('has both store badges linking to the live listings', () => {
     const { document } = mount(`#${encodeShareToken(payload())}`);
     const links = [...document.querySelectorAll('[data-store-link]')];
