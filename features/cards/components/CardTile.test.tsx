@@ -180,6 +180,15 @@ describe('CardTile', () => {
     });
   });
 
+  describe('Unknown brandId (Story 18.6)', () => {
+    it('renders the custom-card fallback without crashing and asks the hook for the id', () => {
+      render(<CardTile card={{ ...mockCard, brandId: 'future-brand' }} />);
+      expect(useBrandLogo).toHaveBeenCalledWith('future-brand');
+      expect(screen.getByText('T')).toBeTruthy();
+      expect(screen.getByText('Test Store')).toBeTruthy();
+    });
+  });
+
   describe('Catalogue card rendering (with brandId)', () => {
     const brandCard: LoyaltyCard = { ...mockCard, brandId: 'esselunga' };
 

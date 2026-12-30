@@ -156,4 +156,14 @@ describe('cloudRowToLocalCard', () => {
 
     expect(card).toBeNull();
   });
+
+  // Story 18.6 — an unknown brand id round-trips through the cloud row unchanged.
+  it('round-trips an unknown brandId verbatim', () => {
+    const card = makeCard({ brandId: 'future-brand' });
+    const row = localCardToCloudRow(card, '22222222-2222-4222-8222-222222222222');
+    expect(row.brand_id).toBe('future-brand');
+
+    const back = cloudRowToLocalCard(makeCloudRow({ brand_id: 'future-brand' }));
+    expect(back?.brandId).toBe('future-brand');
+  });
 });
