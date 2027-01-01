@@ -28,7 +28,8 @@
 .share-actions[hidden],
 .share-barcode-block[hidden],
 .share-unknown-block[hidden],
-.share-color[hidden] {
+.share-brand-field[hidden],
+.share-monogram[hidden] {
   display: none;
 }
 
@@ -36,6 +37,32 @@
   display: flex;
   align-items: center;
   gap: 1rem;
+}
+
+/* A known brand: its colour fills a rounded field carrying the logo, with the card name
+   below it (the app's BrandHero) — never a colour label. */
+.share-identity.has-brand {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.share-brand-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 6.5rem;
+  padding: 1rem 1.5rem;
+  border-radius: var(--radius-md);
+}
+
+.share-brand-logo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 70%;
+  max-height: 4rem;
 }
 
 .share-monogram {
@@ -62,12 +89,6 @@
   word-break: break-word;
 }
 
-.share-color {
-  margin: 0.2rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.95rem;
-}
-
 .share-barcode-block,
 .share-unknown-block {
   display: flex;
@@ -91,13 +112,6 @@
   display: block;
   max-width: 100%;
   height: auto;
-}
-
-.share-format {
-  margin: 0.75rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.95rem;
-  text-align: center;
 }
 
 .share-number {
