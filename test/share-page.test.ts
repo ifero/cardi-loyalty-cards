@@ -67,6 +67,21 @@ const loadShareToken = (): ShareTokenApi => {
 
 const shareToken = loadShareToken();
 
+interface CardBrandEntry {
+  name: string;
+  color: string;
+  logo: string;
+}
+type CardBrands = Record<string, CardBrandEntry>;
+
+const loadCardBrands = (): CardBrands => {
+  const context: Record<string, unknown> = {};
+  vm.runInNewContext(read('docs', 'card', 'brands.js'), context);
+  return context.CardBrands as CardBrands;
+};
+
+const cardBrands = loadCardBrands();
+
 /** Independent CRC-32 so the test's own tokens do not lean on the decoder under test. */
 const crc32Hex = (value: string): string => {
   let crc = 0xffffffff;
@@ -98,6 +113,7 @@ interface BarcodeCall {
 interface MountOptions {
   storedLanguage?: string;
   navigatorLanguage?: string;
+  brands?: CardBrands;
 }
 
 const mount = (hash: string, options: MountOptions = {}) => {
@@ -125,6 +141,7 @@ const mount = (hash: string, options: MountOptions = {}) => {
     }
   };
   (window as unknown as { CardShareToken: ShareTokenApi }).CardShareToken = shareToken;
+  (window as unknown as { CardBrands: CardBrands }).CardBrands = options.brands ?? cardBrands;
 
   const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
     (match) => match[1] ?? ''
@@ -270,7 +287,7 @@ describe('docs/card/share-token.js — the v1 contract', () => {
 });
 
 describe('docs/card/index.html — the share page', () => {
-  it('shows a valid card: name, shared colour, barcode, format label, number, notice, actions', () => {
+  it('shows a valid card: brand colour and logo, name, barcode, number, notice, actions', () => {
     const token = encodeShareToken(payload());
     const { document, barcodeCalls, byId } = mount(`#${token}`);
 
@@ -279,20 +296,25 @@ describe('docs/card/index.html — the share page', () => {
     expect(byId('share-actions').hidden).toBe(false);
 
     expect(byId('share-name').textContent).toBe('Conad Card');
-    expect(byId('share-color').hidden).toBe(false);
-    expect(byId('share-color').textContent).toBe('Green');
-    expect(byId('share-monogram').textContent).toBe('C');
-    expect(byId('share-monogram').style.backgroundColor).toBe('rgb(12, 132, 60)');
+    // Conad is a known brand: the catalogue's colour fills the field and carries its logo,
+    // never the payload's shared colour, and neither a colour name nor a code-type label.
+    expect(byId('share-identity').classList.contains('has-brand')).toBe(true);
+    expect(byId('share-brand-field').hidden).toBe(false);
+    expect(byId('share-brand-field').style.backgroundColor).toBe('rgb(218, 41, 28)');
+    expect(byId('share-brand-logo').getAttribute('src')).toBe('../assets/brands/conad.svg');
+    expect(byId('share-brand-logo').getAttribute('alt')).toBe('Conad');
+    expect(byId('share-monogram').hidden).toBe(true);
+    expect(document.getElementById('share-color')).toBeNull();
+    expect(document.getElementById('share-format')).toBeNull();
+    expect(byId('share-card').textContent).not.toContain('Green');
+    expect(byId('share-card').textContent).not.toContain('EAN-13');
 
     expect(byId('share-barcode-block').hidden).toBe(false);
     expect(byId('share-unknown-block').hidden).toBe(true);
-    expect(byId('share-format').textContent).toBe('EAN-13 (Retail)');
     expect(byId('share-number').textContent).toBe('1234567890128');
     expect(byId('share-number').tagName).toBe('CODE');
     expect(read('docs', 'card', 'card.css')).toContain('user-select: all');
-    expect(byId('share-barcode-canvas').getAttribute('aria-label')).toBe(
-      'EAN-13 (Retail) barcode for Conad Card'
-    );
+    expect(byId('share-barcode-canvas').getAttribute('aria-label')).toBe('Barcode for Conad Card');
 
     // The card name is the page's one heading (design §6); the brand lockup is not one.
     expect(byId('share-name').tagName).toBe('H1');
@@ -344,20 +366,20 @@ describe('docs/card/index.html — the share page', () => {
   });
 
   it.each([
-    ['CODE128', '1234567890', 'code128', 'Code 128 (Universal)'],
-    ['EAN13', '1234567890128', 'ean13', 'EAN-13 (Retail)'],
-    ['EAN8', '96385074', 'ean8', 'EAN-8 (Compact)'],
-    ['CODE39', 'ABC-123', 'code39', 'Code 39 (Industrial)'],
-    ['UPCA', '036000291452', 'upca', 'UPC-A (North America)'],
-    ['QR', 'https://cardiapp.eu/', 'qrcode', 'QR Code']
-  ])('draws %s with bwip-js bcid %s', (format, barcode, bcid, label) => {
+    ['CODE128', '1234567890', 'code128'],
+    ['EAN13', '1234567890128', 'ean13'],
+    ['EAN8', '96385074', 'ean8'],
+    ['CODE39', 'ABC-123', 'code39'],
+    ['UPCA', '036000291452', 'upca'],
+    ['QR', 'https://cardiapp.eu/', 'qrcode']
+  ])('draws %s with bwip-js bcid %s', (format, barcode, bcid) => {
     const token = encodeShareToken(payload({ f: format, b: barcode }));
     const { barcodeCalls, byId } = mount(`#${token}`);
 
     expect(barcodeCalls).toHaveLength(1);
     expect(barcodeCalls[0]).toMatchObject({ bcid, text: barcode });
-    expect(byId('share-format').textContent).toBe(label);
     expect(byId('share-number').textContent).toBe(barcode);
+    expect(byId('share-card').textContent).not.toContain(format);
   });
 
   it('replaces the whole barcode block for an unknown format (single number + hint)', () => {
@@ -373,23 +395,66 @@ describe('docs/card/index.html — the share page', () => {
     expect(byId('share-name').textContent).toBe('Conad Card');
   });
 
-  it('shows an unknown brand and unknown colour key with the default azure and no colour label', () => {
+  it('shows an unknown brand and unknown colour key with the default azure and first letter', () => {
     const token = encodeShareToken(
       payload({ n: 'Future Card', i: 'brand-future', c: 'teal', f: 'PDF417', b: '1234' })
     );
     const { byId } = mount(`#${token}`);
 
     expect(byId('share-name').textContent).toBe('Future Card');
-    expect(byId('share-color').hidden).toBe(true);
+    expect(byId('share-identity').classList.contains('has-brand')).toBe(false);
+    expect(byId('share-brand-field').hidden).toBe(true);
+    expect(byId('share-monogram').hidden).toBe(false);
+    expect(byId('share-monogram').textContent).toBe('F');
     expect(byId('share-monogram').style.backgroundColor).toBe('rgb(12, 132, 204)');
     expect(byId('share-monogram').style.color).toBe('rgb(255, 255, 255)');
   });
 
-  it('hides the colour label when c is null and tints the monogram with the default', () => {
+  it('uses the brand colour and logo for a known brand, ignoring the shared colour', () => {
+    // The reported case: a UniClub card shared as `orange` must show UniClub's blue, not yellow.
+    const token = encodeShareToken(payload({ n: 'UniClub', i: 'uniclub', c: 'orange' }));
+    const { document, byId } = mount(`#${token}`);
+
+    expect(byId('share-brand-field').hidden).toBe(false);
+    expect(byId('share-brand-field').style.backgroundColor).toBe('rgb(0, 93, 170)');
+    expect(byId('share-brand-logo').getAttribute('src')).toBe('../assets/brands/uniclub.png');
+    expect(byId('share-brand-logo').getAttribute('alt')).toBe('UniClub');
+    expect(byId('share-monogram').hidden).toBe(true);
+    expect(document.body.textContent).not.toContain('Yellow');
+    expect(document.body.textContent).not.toContain('Giallo');
+  });
+
+  it('falls back to the brand abbreviation on the brand colour when the logo fails', () => {
+    const token = encodeShareToken(payload({ n: 'UniClub', i: 'uniclub', c: 'orange' }));
+    const { window, byId } = mount(`#${token}`);
+
+    const logo = byId('share-brand-logo');
+    logo.dispatchEvent(new window.Event('error'));
+
+    expect(byId('share-brand-field').hidden).toBe(true);
+    expect(byId('share-monogram').hidden).toBe(false);
+    expect(byId('share-monogram').textContent).toBe('UN');
+    expect(byId('share-monogram').style.backgroundColor).toBe('rgb(0, 93, 170)');
+  });
+
+  it('shows the brand abbreviation on the brand colour for a known brand without a logo', () => {
+    const token = encodeShareToken(payload({ n: 'UniClub', i: 'uniclub', c: 'orange' }));
+    const { byId } = mount(`#${token}`, {
+      brands: { uniclub: { name: 'UniClub', color: '#005DAA', logo: '' } }
+    });
+
+    expect(byId('share-brand-field').hidden).toBe(true);
+    expect(byId('share-monogram').hidden).toBe(false);
+    expect(byId('share-monogram').textContent).toBe('UN');
+    expect(byId('share-monogram').style.backgroundColor).toBe('rgb(0, 93, 170)');
+  });
+
+  it('tints the monogram with the default shared colour for a custom card without a colour key', () => {
     const token = encodeShareToken(payload({ n: 'Bar Sport', i: null, c: null, f: 'CODE128' }));
     const { byId } = mount(`#${token}`);
 
-    expect(byId('share-color').hidden).toBe(true);
+    expect(byId('share-monogram').hidden).toBe(false);
+    expect(byId('share-monogram').textContent).toBe('B');
     expect(byId('share-monogram').style.backgroundColor).toBe('rgb(12, 132, 204)');
   });
 
@@ -460,6 +525,7 @@ describe('docs/card/index.html — the share page', () => {
       }
     };
     (window as unknown as { CardShareToken: ShareTokenApi }).CardShareToken = shareToken;
+    (window as unknown as { CardBrands: CardBrands }).CardBrands = cardBrands;
     [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((match) =>
       window.eval(match[1] ?? '')
     );
@@ -475,26 +541,25 @@ describe('docs/card/index.html — the share page', () => {
     const token = encodeShareToken(payload());
     const { window, document, byId } = mount(`#${token}`, { storedLanguage: 'it' });
 
-    expect(byId('share-color').textContent).toBe('Verde');
-    expect(byId('share-format').textContent).toBe('EAN-13 (vendita al dettaglio)');
     expect(byId('share-barcode-canvas').getAttribute('aria-label')).toBe(
-      'Codice a barre EAN-13 (vendita al dettaglio) per Conad Card'
+      'Codice a barre per Conad Card'
     );
 
     const enButton = document.querySelector('[data-language-button="en"]') as HTMLButtonElement;
     enButton.click();
 
-    expect(byId('share-color').textContent).toBe('Green');
-    expect(byId('share-format').textContent).toBe('EAN-13 (Retail)');
+    expect(byId('share-barcode-canvas').getAttribute('aria-label')).toBe('Barcode for Conad Card');
     expect(window.localStorage.getItem('mlc-landing-language')).toBe('en');
     expect(document.documentElement.dataset.activeLanguage).toBe('en');
   });
 
   it('detects IT from navigator.language when nothing is stored', () => {
-    const token = encodeShareToken(payload({ c: 'blue' }));
+    const token = encodeShareToken(payload());
     const { byId } = mount(`#${token}`, { navigatorLanguage: 'it-IT' });
 
-    expect(byId('share-color').textContent).toBe('Blu scuro');
+    expect(byId('share-barcode-canvas').getAttribute('aria-label')).toBe(
+      'Codice a barre per Conad Card'
+    );
   });
 
   it('shows the IT error copy when the stored language is Italian', () => {
@@ -509,12 +574,6 @@ describe('docs/card/index.html — the share page', () => {
   it('ships the IT copy for every dynamic string the design 18.3 §5 lists', () => {
     const html = read('docs', 'card', 'index.html');
     for (const text of [
-      'Deep blue',
-      'Blu scuro',
-      'Azzurro',
-      'Codice QR',
-      'Code 39 (industriale)',
-      'UPC-A (Nord America)',
       'Questo link non funziona',
       "This link doesn't work",
       'open in cardì',
@@ -525,10 +584,44 @@ describe('docs/card/index.html — the share page', () => {
       'Cardì — le tue carte fedeltà in un posto solo',
       "Aggiorna l'app per visualizzare questo codice",
       'Update the app to display this code',
-      '{{format}} barcode for {{name}}',
-      'Codice a barre {{format}} per {{name}}'
+      'Barcode for {{name}}',
+      'Codice a barre per {{name}}'
     ]) {
       expect(html.toLowerCase()).toContain(text.toLowerCase());
+    }
+  });
+});
+
+describe('docs/card/brands.js — the site mirror of the brand catalogue', () => {
+  const catalogue = JSON.parse(read('catalogue', 'italy.json')) as {
+    brands: { id: string; name: string; logo: string; color: string }[];
+  };
+  const logosDir = path.join(repoRoot, 'assets', 'images', 'brands');
+  const publishedDir = path.join(repoRoot, 'docs', 'assets', 'brands');
+  const logoFiles = fs.readdirSync(logosDir).sort();
+  const logoByKey = new Map(logoFiles.map((file) => [path.parse(file).name, file]));
+
+  it('mirrors every catalogue brand: id, name, colour and logo path', () => {
+    expect(Object.keys(cardBrands).sort()).toEqual(catalogue.brands.map((b) => b.id).sort());
+    for (const brand of catalogue.brands) {
+      const file = logoByKey.get(brand.logo);
+      expect(file).toBeDefined();
+      expect(cardBrands[brand.id]).toEqual({
+        name: brand.name,
+        color: brand.color,
+        logo: `../assets/brands/${file}`
+      });
+    }
+  });
+
+  it('copies every brand logo byte-for-byte to docs/assets/brands/', () => {
+    expect(fs.readdirSync(publishedDir).sort()).toEqual(logoFiles);
+    for (const file of logoFiles) {
+      expect(
+        fs
+          .readFileSync(path.join(publishedDir, file))
+          .equals(fs.readFileSync(path.join(logosDir, file)))
+      ).toBe(true);
     }
   });
 });
@@ -567,15 +660,20 @@ describe('docs/card — no build step, no network, no leaks', () => {
       expect(attribute).not.toMatch(/^(?:https?:)?\/\//);
     }
     expect(assetAttributes).toContain('share-token.js');
+    expect(assetAttributes).toContain('brands.js');
     expect(assetAttributes).toContain('bwip-js.min.js');
     expect(assetAttributes).toContain('card.css');
   });
 
-  it('never logs, never sends the token anywhere, and shows no brand logo', () => {
+  it('never logs, never sends the token anywhere, and resolves brands from local files', () => {
     expect(html).not.toContain('console.');
     expect(script).not.toContain('console.');
     expect(html).not.toMatch(/\b(?:fetch|XMLHttpRequest|sendBeacon)\b/);
-    expect(html).not.toMatch(/logo/i);
+    expect(html).toContain('<script src="brands.js"></script>');
+    // Every brand logo the page may set as an <img> src is a published local asset.
+    for (const brand of Object.values(cardBrands)) {
+      expect(brand.logo).toMatch(/^\.\.\/assets\/brands\/[^/]+$/);
+    }
   });
 
   it('vendors bwip-js 4.10.1 with its licence', () => {

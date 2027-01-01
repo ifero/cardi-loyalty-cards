@@ -47,11 +47,13 @@
 
       <main class="card-main">
         <section class="share-card" id="share-card" hidden>
-          <div class="share-identity">
+          <div class="share-identity" id="share-identity">
+            <div class="share-brand-field" id="share-brand-field" hidden>
+              <img class="share-brand-logo" id="share-brand-logo" alt="" />
+            </div>
             <span class="share-monogram" id="share-monogram" aria-hidden="true"></span>
             <div class="share-identity-copy">
               <h1 class="share-name" id="share-name"></h1>
-              <p class="share-color" id="share-color" hidden></p>
             </div>
           </div>
 
@@ -59,7 +61,6 @@
             <div class="share-barcode-panel">
               <canvas id="share-barcode-canvas" role="img" aria-label=""></canvas>
             </div>
-            <p class="share-format" id="share-format"></p>
             <code class="share-number" id="share-number"></code>
           </div>
 
@@ -163,6 +164,7 @@
     </div>
 
     <script src="share-token.js"></script>
+    <script src="brands.js"></script>
     <script src="bwip-js.min.js"></script>
     <script>
       (function () {
@@ -170,46 +172,16 @@
 
         var COPY = {
           en: {
-            formatLabels: {
-              CODE128: 'Code 128 (Universal)',
-              EAN13: 'EAN-13 (Retail)',
-              EAN8: 'EAN-8 (Compact)',
-              QR: 'QR Code',
-              CODE39: 'Code 39 (Industrial)',
-              UPCA: 'UPC-A (North America)'
-            },
-            colors: {
-              blue: 'Deep blue',
-              red: 'Red',
-              green: 'Green',
-              orange: 'Yellow',
-              grey: 'Azure'
-            },
             errorTitle: "This link doesn't work",
             errorBody: 'This link is incomplete or damaged. Ask the sender to share it again.',
             errorTitleVersion: 'Update the app to open this link',
             errorBodyVersion:
               'This card was shared from a newer version of Cardì. Update the app to open it.',
             unknownHint: 'Update the app to display this code',
-            barcodeAlt: '{{format}} barcode for {{name}}',
+            barcodeAlt: 'Barcode for {{name}}',
             cardTitle: '{{name}} — Cardì'
           },
           it: {
-            formatLabels: {
-              CODE128: 'Code 128 (universale)',
-              EAN13: 'EAN-13 (vendita al dettaglio)',
-              EAN8: 'EAN-8 (compatto)',
-              QR: 'Codice QR',
-              CODE39: 'Code 39 (industriale)',
-              UPCA: 'UPC-A (Nord America)'
-            },
-            colors: {
-              blue: 'Blu scuro',
-              red: 'Rosso',
-              green: 'Verde',
-              orange: 'Giallo',
-              grey: 'Azzurro'
-            },
             errorTitle: 'Questo link non funziona',
             errorBody:
               "Il link è incompleto o danneggiato. Chiedi a chi te l'ha inviato di condividerlo di nuovo.",
@@ -217,7 +189,7 @@
             errorBodyVersion:
               "Questa carta è stata condivisa da una versione più recente di Cardì. Aggiorna l'app per aprirla.",
             unknownHint: "Aggiorna l'app per visualizzare questo codice",
-            barcodeAlt: 'Codice a barre {{format}} per {{name}}',
+            barcodeAlt: 'Codice a barre per {{name}}',
             cardTitle: '{{name}} — Cardì'
           }
         };
@@ -230,12 +202,13 @@
         var cardEl = document.getElementById('share-card');
         var errorEl = document.getElementById('share-error');
         var actionsEl = document.getElementById('share-actions');
+        var identityEl = document.getElementById('share-identity');
+        var brandFieldEl = document.getElementById('share-brand-field');
+        var brandLogoEl = document.getElementById('share-brand-logo');
         var monogramEl = document.getElementById('share-monogram');
         var nameEl = document.getElementById('share-name');
-        var colorEl = document.getElementById('share-color');
         var barcodeBlockEl = document.getElementById('share-barcode-block');
         var barcodeCanvas = document.getElementById('share-barcode-canvas');
-        var formatEl = document.getElementById('share-format');
         var numberEl = document.getElementById('share-number');
         var unknownBlockEl = document.getElementById('share-unknown-block');
         var unknownNumberEl = document.getElementById('share-unknown-number');
@@ -247,7 +220,7 @@
         // The decoded card and the current failure, if any. The token is kept only so the Open
         // link's href can carry it, and only after a successful decode: it never enters the DOM
         // text, a log or any network request.
-        var state = { token: null, payload: null, error: null };
+        var state = { token: null, payload: null, error: null, logoFailed: null };
 
         function currentLanguage() {
           return document.documentElement.dataset.activeLanguage === 'it' ? 'it' : 'en';
@@ -291,6 +264,7 @@
           state.payload = null;
           state.token = null;
           state.error = reason;
+          state.logoFailed = null;
           render();
         }
 
@@ -298,36 +272,58 @@
           state.token = token;
           state.payload = payload;
           state.error = null;
+          state.logoFailed = null;
           render();
+        }
+
+        // The brand's catalogue entry (catalogue/italy.json via docs/card/brands.js), if known.
+        function getBrand(brandId) {
+          var brands = window.CardBrands;
+          if (!brandId || !brands || !Object.prototype.hasOwnProperty.call(brands, brandId)) {
+            return null;
+          }
+          return brands[brandId];
         }
 
         function renderCard(language) {
           var payload = state.payload;
           var copy = COPY[language];
           var token = state.token;
+          var brand = getBrand(payload.i);
           var colorKnown =
             payload.c !== null &&
             Object.prototype.hasOwnProperty.call(ShareToken.CARD_COLORS, payload.c);
           var colorKey = colorKnown ? payload.c : ShareToken.DEFAULT_CARD_COLOR;
-          var field = ShareToken.CARD_COLORS[colorKey];
+          var sharedField = ShareToken.CARD_COLORS[colorKey];
           var name = payload.n;
-          var firstLetter = name.trim().charAt(0).toUpperCase() || 'C';
+          var logo = brand && brand.logo && state.logoFailed !== brand.logo ? brand.logo : '';
 
-          monogramEl.textContent = firstLetter;
-          monogramEl.style.backgroundColor = field;
-          monogramEl.style.color = ShareToken.getContrastForeground(field);
+          // A known brand paints its own colour and carries its logo (as the app's BrandHero);
+          // a custom or unknown brand keeps the shared colour with the name's first letter.
+          if (logo) {
+            identityEl.classList.add('has-brand');
+            brandFieldEl.style.backgroundColor = brand.color;
+            brandLogoEl.setAttribute('src', logo);
+            brandLogoEl.setAttribute('alt', brand.name);
+            brandFieldEl.hidden = false;
+            monogramEl.textContent = '';
+            monogramEl.hidden = true;
+          } else {
+            var field = brand ? brand.color : sharedField;
+            identityEl.classList.remove('has-brand');
+            brandFieldEl.hidden = true;
+            brandLogoEl.removeAttribute('src');
+            brandLogoEl.setAttribute('alt', '');
+            monogramEl.textContent = brand
+              ? brand.name.substring(0, 2).toUpperCase()
+              : name.trim().charAt(0).toUpperCase() || 'C';
+            monogramEl.style.backgroundColor = field;
+            monogramEl.style.color = ShareToken.getContrastForeground(field);
+            monogramEl.hidden = false;
+          }
           nameEl.textContent = name;
 
-          if (colorKnown) {
-            colorEl.textContent = copy.colors[colorKey];
-            colorEl.hidden = false;
-          } else {
-            colorEl.textContent = '';
-            colorEl.hidden = true;
-          }
-
           if (ShareToken.isKnownBarcodeFormat(payload.f)) {
-            var formatLabel = copy.formatLabels[payload.f];
             var options = {
               bcid: ShareToken.BWIPJS_FORMAT_MAP[payload.f],
               text: payload.b,
@@ -350,12 +346,8 @@
             }
             barcodeBlockEl.hidden = false;
             unknownBlockEl.hidden = true;
-            formatEl.textContent = formatLabel;
             numberEl.textContent = payload.b;
-            barcodeCanvas.setAttribute(
-              'aria-label',
-              fill(copy.barcodeAlt, { format: formatLabel, name: name })
-            );
+            barcodeCanvas.setAttribute('aria-label', fill(copy.barcodeAlt, { name: name }));
           } else {
             barcodeBlockEl.hidden = true;
             unknownBlockEl.hidden = false;
@@ -422,6 +414,16 @@
             setLanguage(nextLanguage);
             writeStoredLanguage(nextLanguage);
           });
+        });
+
+        // A missing or broken logo file falls back to the brand's two-letter monogram, never a
+        // broken-image glyph on the card.
+        brandLogoEl.addEventListener('error', function () {
+          var brand = state.payload ? getBrand(state.payload.i) : null;
+          if (brand && brand.logo) {
+            state.logoFailed = brand.logo;
+            render();
+          }
         });
 
         function decodeFromHash() {

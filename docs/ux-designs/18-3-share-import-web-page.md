@@ -250,13 +250,12 @@ There is no separate Copy link action (removed at review, 2026-12-27): the share
 │              ┌────────────────────────────────┐          │
 │              │   ╭────╮                       │          │  ← card surface (--color-surface,
 │              │   │ F  │  Future Card          │          │     --radius-lg, --shadow-card)
-│              │   ╰────╯  Green                │          │  ← first-letter fallback on shared colour
+│              │   ╰────╯                       │          │  ← first-letter fallback on shared colour
 │              │                                │          │
 │              │  ┌──────────────────────────┐  │          │
 │              │  │  █▐█▌▐██▐█▌▐█  barcode    │  │          │  ← white panel in both themes
 │              │  │                          │  │          │     (bars stay black on white)
 │              │  └──────────────────────────┘  │          │
-│              │        EAN-13                  │          │  ← format label (one of the six, §5), muted
 │              │        1234567890123           │          │  ← number, monospace, selectable
 │              │                                │          │
 │              │  ────────────────────────────  │          │
@@ -273,9 +272,17 @@ There is no separate Copy link action (removed at review, 2026-12-27): the share
 └──────────────────────────────────────────────────────────┘
 ```
 
+A known brand instead fills a rounded field in the brand's catalogue colour with its logo on it (as the app's `BrandHero`), with the card name below:
+
+```
+│              ┌────────────────────────────────┐          │
+│              │  ▓▓▓▓▓▓▓ [ brand logo ] ▓▓▓▓▓  │          │  ← brand colour field, logo centred
+│              │  UniClub                       │          │  ← card name (the page's only h1)
+```
+
 - **Layout.** `--page-width` capped at a single `36rem` column; page background and site-header classes as `docs/index.html`; the footer reuses its classes with the single-line footer below (not the landing page's GitHub/licence/Privacy footer). On a phone (`< 40rem`) the card is full-width with `--spacing-page` gutters.
-- **Card.** `--color-surface`, `--radius-lg`, `--shadow-card`, `--color-border` hairline; name in the site's heading stack (system fonts — `docs/style.css` has one `font-family` and no `@font-face`, so the app's display face is not available on the web), stacked above the barcode on narrow screens. The shared colour tints the monogram circle only (never the barcode panel). **No brand logos on the web page** (18.8: shared colour + name only).
-- **Barcode panel.** Fixed **white** `#ffffff` background with black bars in both themes — a barcode must stay scannable in dark mode. Unknown format → the whole barcode block (white panel, format label and number line) is replaced by the single large selectable number plus the "Update the app to display this code" line — nothing is drawn twice.
+- **Card.** `--color-surface`, `--radius-lg`, `--shadow-card`, `--color-border` hairline; name in the site's heading stack (system fonts — `docs/style.css` has one `font-family` and no `@font-face`, so the app's display face is not available on the web), stacked above the barcode on narrow screens. A **known brand** paints its catalogue colour (never the token's shared colour) on a rounded field carrying the brand logo from `docs/assets/brands/`; a missing or failed logo falls back to the brand's two-letter abbreviation on that colour. A **custom or unknown brand** keeps the shared colour with the name's first letter (as 2.5). Never a colour-name line and never a code-type label on the web page: the swatch and the code speak for themselves. The brand colour tints the identity field only (never the barcode panel).
+- **Barcode panel.** Fixed **white** `#ffffff` background with black bars in both themes — a barcode must stay scannable in dark mode. Unknown format → the whole barcode block (white panel and number line) is replaced by the single large selectable number plus the "Update the app to display this code" line — nothing is drawn twice.
 - **Bearer notice.** Inside the card, directly under the number, `--color-text-muted`, with a top `1px solid var(--color-border)` rule: **"Anyone with this link can see and use this card number."** — the destination's version of the app warning.
 - **Open in Cardì.** Primary button, **`--color-primary-strong` fill** (light `#1967d2` 5.37:1, dark `#1a73e8` 4.51:1 with the white `--color-text-inverse` label — ≥ 4.5:1 in both; `--color-primary` is `#4da3ff` in dark and white on it is only 2.63:1), `--radius-md`, 44 pt tall: fires `cardi://card/import#<token>` (the only custom scheme; 21.1). If the app is not installed the browser may show its own alert (iOS Safari's invalid-address dialog) or do nothing visible — the store badges sit directly beneath as the fallback for that case.
 - **Badges.** Existing `docs/assets/badges/` SVGs with the landing page's own labels (unchanged): "Download on the App Store" / "Scarica su App Store", "Get it on Google Play" / "Disponibile su Google Play".
@@ -390,20 +397,19 @@ There is no separate Copy link action (removed at review, 2026-12-27): the share
 
 **Web page (18.8, its own EN/IT copy inside `docs/card/`):**
 
-| String                | EN                                                                                                                                                                            | IT                                                                                                                                                                   |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Title                 | {{name}} — Cardì                                                                                                                                                              | {{name}} — Cardì                                                                                                                                                     |
-| Bearer notice         | Anyone with this link can see and use this card number.                                                                                                                       | Chiunque abbia questo link può vedere e usare questo numero di carta.                                                                                                |
-| Open button           | Open in Cardì                                                                                                                                                                 | Apri in Cardì                                                                                                                                                        |
-| Format label          | one of the six `cards.form.barcodeFormat.*` labels (`Code 128 (Universal)`, `EAN-13 (Retail)`, `EAN-8 (Compact)`, `QR Code`, `Code 39 (Industrial)`, `UPC-A (North America)`) | the same six in Italian (`Code 128 (universale)`, `EAN-13 (vendita al dettaglio)`, `EAN-8 (compatto)`, `Codice QR`, `Code 39 (industriale)`, `UPC-A (Nord America)`) |
-| Error title           | This link doesn't work                                                                                                                                                        | Questo link non funziona                                                                                                                                             |
-| Error title (version) | Update the app to open this link                                                                                                                                              | Aggiorna l'app per aprire questo link                                                                                                                                |
-| Error body (generic)  | This link is incomplete or damaged. Ask the sender to share it again.                                                                                                         | Il link è incompleto o danneggiato. Chiedi a chi te l'ha inviato di condividerlo di nuovo.                                                                           |
-| Error body (version)  | This card was shared from a newer version of Cardì. Update the app to open it.                                                                                                | Questa carta è stata condivisa da una versione più recente di Cardì. Aggiorna l'app per aprirla.                                                                     |
-| Error action          | Go to Cardì                                                                                                                                                                   | Vai a Cardì                                                                                                                                                          |
-| Unknown format        | Update the app to display this code                                                                                                                                           | Aggiorna l'app per visualizzare questo codice                                                                                                                        |
-| Footer                | Cardì — your loyalty cards in one place                                                                                                                                       | Cardì — le tue carte fedeltà in un posto solo                                                                                                                        |
-| Barcode alt text      | {{format}} barcode for {{name}}                                                                                                                                               | Codice a barre {{format}} per {{name}}                                                                                                                               |
+| String                | EN                                                                             | IT                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Title                 | {{name}} — Cardì                                                               | {{name}} — Cardì                                                                                 |
+| Bearer notice         | Anyone with this link can see and use this card number.                        | Chiunque abbia questo link può vedere e usare questo numero di carta.                            |
+| Open button           | Open in Cardì                                                                  | Apri in Cardì                                                                                    |
+| Error title           | This link doesn't work                                                         | Questo link non funziona                                                                         |
+| Error title (version) | Update the app to open this link                                               | Aggiorna l'app per aprire questo link                                                            |
+| Error body (generic)  | This link is incomplete or damaged. Ask the sender to share it again.          | Il link è incompleto o danneggiato. Chiedi a chi te l'ha inviato di condividerlo di nuovo.       |
+| Error body (version)  | This card was shared from a newer version of Cardì. Update the app to open it. | Questa carta è stata condivisa da una versione più recente di Cardì. Aggiorna l'app per aprirla. |
+| Error action          | Go to Cardì                                                                    | Vai a Cardì                                                                                      |
+| Unknown format        | Update the app to display this code                                            | Aggiorna l'app per visualizzare questo codice                                                    |
+| Footer                | Cardì — your loyalty cards in one place                                        | Cardì — le tue carte fedeltà in un posto solo                                                    |
+| Barcode alt text      | Barcode for {{name}}                                                           | Codice a barre per {{name}}                                                                      |
 
 (Store badge labels are already on the landing page and stay as they are there.)
 
@@ -412,7 +418,7 @@ There is no separate Copy link action (removed at review, 2026-12-27): the share
 ## 6. Accessibility
 
 - **App:** the Share row is an `ActionRow` (48 pt target, `TOUCH_TARGET.min`, label + chevron, VoiceOver reads "Share card, button"); the footnote is `bodyMd` in the reading order right after it; the warning's `accessibilityLabel` is the same sentence. The barcode keeps its existing `BarcodeRenderer` accessibility label; the preview's card name is a `header` role. The unknown-format number is `selectable` and announced with the hint.
-- **Web:** landmarks (`header`, `main`, `footer`); the card name is the page's **only `<h1>`** — the brand lockup in the header is a non-heading link/paragraph (as `docs/index.html` has `<h1 class="site-title">Cardì</h1>`, copying its shell verbatim would give two `<h1>`s); the language toggle is a `<button>` with `aria-pressed`; the error card has `role="alert"`; the barcode `<img>` carries the deck's Barcode alt text (format + name); the number is `<code>` with `user-select: all`. Keyboard order: language toggle → Open in Cardì → store badges → footer link.
+- **Web:** landmarks (`header`, `main`, `footer`); the card name is the page's **only `<h1>`** — the brand lockup in the header is a non-heading link/paragraph (as `docs/index.html` has `<h1 class="site-title">Cardì</h1>`, copying its shell verbatim would give two `<h1>`s); the language toggle is a `<button>` with `aria-pressed`; the error card has `role="alert"`; the barcode `<img>` carries the deck's Barcode alt text (name only); the brand logo `<img>` carries the catalogue brand's name; the number is `<code>` with `user-select: all`. Keyboard order: language toggle → Open in Cardì → store badges → footer link.
 - **Contrast:** the barcode is black on white (21:1); the "Open in Cardì" label is white on `--color-primary-strong` (5.37:1 light on `#1967d2` / 4.51:1 dark on `#1a73e8` — ≥ 4.5:1 in both; white on dark `--color-primary` `#4da3ff` is 2.63:1 and is not used); the notice is `--color-text-muted` on `--color-surface` (≥ 4.5:1 in both palettes); the fallback monogram's letter is large text (28 px bold, as `BrandHero`) in `getContrastForeground(colour)` — the azure default (`grey` `#0C84CC`) reaches 4.05:1 white / 4.34:1 ink, an open AA issue in the design system (⛔ OPEN), and as large text clears the 3:1 large-text floor; never colour alone — the unknown states are words, not hues.
 - **Text sizes:** everything reflows at large text; `ActionRow` already stacks its value under the label at accessibility sizes.
 
@@ -422,5 +428,5 @@ There is no separate Copy link action (removed at review, 2026-12-27): the share
 
 - 18.4 builds the Share section exactly as 2.1–2.2 (one Share row, the URL alone), with the copy keys in section 5 and the URL from `core/sharing` (18.2).
 - 18.5 builds the preview screen, the duplicate sheet and the four error states per 2.4–2.8, and wires `cardi://card/import#<token>` **and** `https://cardiapp.eu/card/#<token>` to `/card/import?token=…`.
-- 18.8 builds `docs/card/` per 2.9 from the same five answers; the web page never shows brand logos and never sends the token anywhere.
+- 18.8 builds `docs/card/` per 2.9 from the same five answers; the web page resolves brands from `docs/card/brands.js` and `docs/assets/brands/` (a mirror of `catalogue/italy.json` and `assets/images/brands/`) and never sends the token anywhere.
 - No design decision in this document requires a new component; every one reuses `shared/components/ui/`, `features/cards` (allowed by the `add-card → cards` boundary exception: `BrandLogo`, `BarcodeRenderer`, `CardTile`, `BrandHero`) or `docs/style.css`.
