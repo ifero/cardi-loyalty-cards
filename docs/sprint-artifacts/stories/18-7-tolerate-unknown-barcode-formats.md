@@ -2,7 +2,7 @@
 title: 'Tolerate unknown barcode formats'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '39ef87e09029fe4162179dd13b11ea55ba586b84'
 route: 'dispatch'
 review_loop_iteration: 0
