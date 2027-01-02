@@ -315,6 +315,31 @@ describe('watch-connectivity wrapper', () => {
       });
     });
 
+    // Story 18.7 — an unknown format travels verbatim and gets no QR pre-render: the watch
+    // degrades on its own (nil/null format → its placeholder), with no watch change.
+    test('sends an unknown barcode format verbatim, with no QR image', async () => {
+      const updateApplicationContext = jest.fn();
+      let mod: any = null;
+      jest.isolateModules(() => {
+        jest.doMock(
+          'react-native-watch-connectivity',
+          () => ({ updateApplicationContext, watchEvents: makeEvents() }),
+          { virtual: true }
+        );
+        mod = require('./watch-connectivity');
+      });
+
+      const futureCard = { ...sampleCard, barcodeFormat: 'PDF417' };
+
+      await expect(mod.pushCardsToWatch([futureCard])).resolves.toBe(true);
+
+      const bwip = require('@bwip-js/react-native');
+      expect(bwip.toDataURL).not.toHaveBeenCalled();
+      const payload = updateApplicationContext.mock.calls[0]![0].payload[0];
+      expect(payload.barcodeFormat).toBe('PDF417');
+      expect(payload).not.toHaveProperty('barcodeImageBase64');
+    });
+
     test('falls back to transferUserInfo if updateApplicationContext is missing', async () => {
       const transferUserInfo = jest.fn();
       let mod: any = null;

@@ -12,7 +12,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { updateCard as updateCardInDb, getCardById } from '@/core/database';
-import { LoyaltyCard, BarcodeFormat, CardColor } from '@/core/schemas';
+import { LoyaltyCard, CardColor } from '@/core/schemas';
 import { markDirty } from '@/core/sync';
 import { logger } from '@/core/utils/logger';
 
@@ -25,7 +25,8 @@ import { showToast } from '@/shared/toast';
 export interface EditCardInput {
   name: string;
   barcode: string;
-  barcodeFormat: BarcodeFormat;
+  /** Kept verbatim: an edited card with an unknown format saves it unchanged (Story 18.7) */
+  barcodeFormat: string;
   color: CardColor;
 }
 

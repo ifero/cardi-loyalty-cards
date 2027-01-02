@@ -8,7 +8,7 @@
 
 import { SQLiteDatabase } from 'expo-sqlite';
 
-import { LoyaltyCard, BarcodeFormat, CardColor } from '../schemas';
+import { LoyaltyCard, CardColor } from '../schemas';
 import { type WatchUsageEvent } from '../watch-connectivity';
 import { pushCardsToWearable } from '../wearable-sync';
 import { notifyCardsChanged } from './card-changes';
@@ -55,7 +55,7 @@ function rowToCard(row: CardRow): LoyaltyCard {
     id: row.id,
     name: row.name,
     barcode: row.barcode,
-    barcodeFormat: row.barcode_format as BarcodeFormat,
+    barcodeFormat: row.barcode_format,
     brandId: row.brand_id,
     color: row.color as CardColor,
     isFavorite: row.is_favorite === 1,

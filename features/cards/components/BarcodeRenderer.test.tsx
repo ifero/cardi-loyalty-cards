@@ -113,6 +113,34 @@ describe('BarcodeRenderer', () => {
     });
   });
 
+  describe('unknown format (Story 18.7)', () => {
+    it('shows the number and the update hint instead of bars, without calling bwip-js', () => {
+      const { getByTestId, queryByLabelText } = render(
+        <BarcodeRenderer value="1234567890" format="PDF417" />
+      );
+
+      expect(getByTestId('barcode-renderer-unknown-number')).toHaveTextContent('1234567890');
+      expect(getByTestId('barcode-renderer-unknown-hint')).toHaveTextContent(
+        'Update the app to display this code'
+      );
+      expect(queryByLabelText('PDF417 barcode for 1234567890')).toBeNull();
+      expect(mockToDataURL).not.toHaveBeenCalled();
+    });
+
+    it('makes the number selectable so it can be typed at the till', () => {
+      const { getByTestId } = render(<BarcodeRenderer value="1234567890" format="PDF417" />);
+
+      expect(getByTestId('barcode-renderer-unknown-number').props.selectable).toBe(true);
+    });
+
+    it('treats a padded unknown format as unknown too, never trimming it into a known one', () => {
+      const { getByTestId } = render(<BarcodeRenderer value="42" format=" maxicode " />);
+
+      expect(getByTestId('barcode-renderer-unknown-number')).toHaveTextContent('42');
+      expect(mockToDataURL).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Props handling', () => {
     it('should use custom color', async () => {
       const { getByLabelText } = render(

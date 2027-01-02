@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { v4 as uuidv4 } from 'uuid';
 
 import { insertCard } from '@/core/database';
-import { LoyaltyCard, BarcodeFormat, CardColor } from '@/core/schemas';
+import { LoyaltyCard, CardColor } from '@/core/schemas';
 import { markDirty } from '@/core/sync';
 import { logger } from '@/core/utils/logger';
 
@@ -26,7 +26,8 @@ import { showToast } from '@/shared/toast';
 export interface AddCardInput {
   name: string;
   barcode: string;
-  barcodeFormat: BarcodeFormat;
+  /** Any non-empty format string: a shared link may carry one this app does not know (Story 18.7) */
+  barcodeFormat: string;
   color: CardColor;
   brandId?: string; // Optional brand ID from catalogue
 }

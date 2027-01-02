@@ -1,5 +1,4 @@
 import {
-  type BarcodeFormat,
   type CardColor,
   type LoyaltyCard,
   loyaltyCardSchema,
@@ -47,7 +46,7 @@ export const cloudRowToLocalCard = (row: CloudCardRow): LoyaltyCard | null => {
     id: row.id,
     name: row.name,
     barcode: row.barcode,
-    barcodeFormat: row.barcode_format as BarcodeFormat,
+    barcodeFormat: row.barcode_format,
     brandId: row.brand_id,
     color: row.color as CardColor,
     isFavorite: row.is_favorite,

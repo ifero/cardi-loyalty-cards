@@ -718,7 +718,8 @@ export const it = {
     barcodeRenderer: {
       invalidA11y: 'Codice a barre non valido',
       loadingA11y: 'Caricamento codice a barre',
-      imageA11yLabel: 'Codice a barre {{format}} per {{value}}'
+      imageA11yLabel: 'Codice a barre {{format}} per {{value}}',
+      unknownFormatHint: "Aggiorna l'app per visualizzare questo codice"
     },
     edit: {
       invalidId: 'ID carta non valido',

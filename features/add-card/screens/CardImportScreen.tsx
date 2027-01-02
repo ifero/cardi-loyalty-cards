@@ -11,7 +11,6 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { getAllCards } from '@/core/database';
-import type { BarcodeFormat } from '@/core/schemas';
 import type { ShareDecodeFailureReason } from '@/core/sharing';
 import { logger } from '@/core/utils/logger';
 
@@ -69,8 +68,9 @@ const ERROR_COPY: Record<ShareDecodeFailureReason, { title: string; body: string
 const toAddCardInput = (card: ImportedCard): AddCardInput => ({
   name: card.name,
   barcode: card.barcode,
-  // The payload's format is kept verbatim like brandId (18.6); 18.7 relaxes the schema.
-  barcodeFormat: (card.knownFormat ?? card.format) as BarcodeFormat,
+  // The payload's format is kept verbatim like brandId (18.6): 18.7 makes the schema accept
+  // any non-empty string, so the saved card carries exactly what the link said.
+  barcodeFormat: card.format,
   color: card.color,
   brandId: card.brandId ?? undefined
 });

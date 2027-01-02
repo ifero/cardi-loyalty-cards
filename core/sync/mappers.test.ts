@@ -145,8 +145,19 @@ describe('cloudRowToLocalCard', () => {
     expect(card).toBeNull();
   });
 
-  it('returns null for invalid barcode_format', () => {
-    const card = cloudRowToLocalCard(makeCloudRow({ barcode_format: 'INVALID' }));
+  // Story 18.7 — an unknown barcode format round-trips through the cloud row unchanged
+  // (before: rejected as an invalid row).
+  it('round-trips an unknown barcode_format verbatim', () => {
+    const card = makeCard({ barcodeFormat: 'PDF417' });
+    const row = localCardToCloudRow(card, '22222222-2222-4222-8222-222222222222');
+    expect(row.barcode_format).toBe('PDF417');
+
+    const back = cloudRowToLocalCard(makeCloudRow({ barcode_format: 'PDF417' }));
+    expect(back?.barcodeFormat).toBe('PDF417');
+  });
+
+  it('returns null for an empty barcode_format', () => {
+    const card = cloudRowToLocalCard(makeCloudRow({ barcode_format: '' }));
 
     expect(card).toBeNull();
   });

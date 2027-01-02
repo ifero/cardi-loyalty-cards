@@ -15,6 +15,8 @@ import { logger as appLogger } from '@/core/utils/logger';
 export {
   loyaltyCardSchema,
   barcodeFormatSchema,
+  KNOWN_BARCODE_FORMATS,
+  isKnownBarcodeFormat,
   cardColorSchema,
   CARD_COLOR_KEYS,
   DEFAULT_CARD_COLOR,
