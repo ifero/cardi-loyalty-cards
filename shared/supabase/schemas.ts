@@ -19,7 +19,7 @@
 
 import { z } from 'zod';
 
-import { barcodeFormatSchema, cardColorSchema } from '../../core/schemas/card';
+import { cardColorSchema } from '../../core/schemas/card';
 
 // ============================================================
 // Shared primitives
@@ -36,10 +36,12 @@ export const uuidSchema = z.string().uuid();
 // ============================================================
 
 /**
- * Supported barcode formats stored in the cloud.
- * Re-exported from core/schemas/card.ts — single source of truth.
+ * Barcode format stored in the cloud: any non-empty string (Story 18.7).
+ * A card imported from a link can carry a symbology this app does not know yet; it is kept
+ * verbatim, so the cloud row accepts it instead of rejecting the whole upload. The six the
+ * app draws are `barcodeFormatSchema` in core/schemas/card.ts — that enum is for the UI picker.
  */
-export const cloudBarcodeFormatSchema = barcodeFormatSchema;
+export const cloudBarcodeFormatSchema = z.string().min(1);
 
 /**
  * Supported card colors stored in the cloud.

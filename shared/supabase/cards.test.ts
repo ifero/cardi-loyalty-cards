@@ -65,15 +65,31 @@ describe('upsertCards', () => {
     const upsert = jest.fn().mockResolvedValue({ error: null });
     mockFrom.mockReturnValue({ upsert });
     const valid = makeCloudRow('11111111-1111-4111-8111-111111111111');
+    const invalidRow = {
+      ...makeCloudRow('22222222-2222-4222-8222-222222222222'),
+      name: 'A'.repeat(51)
+    };
+
+    const result = await upsertCards([invalidRow, valid]);
+
+    expect(upsert).toHaveBeenCalledWith([valid], { onConflict: 'id' });
+    expect(result).toEqual({ error: 'Validation failed for 1 card(s) before cloud upload.' });
+  });
+
+  // Story 18.7 — an unknown barcode format is a valid row now: it uploads verbatim and is not
+  // counted as a refused card.
+  it('uploads a row whose barcode format the app does not know', async () => {
+    const upsert = jest.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue({ upsert });
     const unknownFormat = {
       ...makeCloudRow('22222222-2222-4222-8222-222222222222'),
       barcode_format: 'PDF417'
     };
 
-    const result = await upsertCards([unknownFormat, valid]);
+    const result = await upsertCards([unknownFormat]);
 
-    expect(upsert).toHaveBeenCalledWith([valid], { onConflict: 'id' });
-    expect(result).toEqual({ error: 'Validation failed for 1 card(s) before cloud upload.' });
+    expect(upsert).toHaveBeenCalledWith([unknownFormat], { onConflict: 'id' });
+    expect(result).toEqual({ error: null });
   });
 });
 

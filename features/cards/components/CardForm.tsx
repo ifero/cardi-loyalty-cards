@@ -18,7 +18,7 @@ import { Text } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import * as z from 'zod';
 
-import { barcodeFormatSchema, cardColorSchema } from '@/core/schemas';
+import { cardColorSchema, isKnownBarcodeFormat } from '@/core/schemas';
 import { inferBarcodeFormat } from '@/core/utils';
 
 import { ColorPicker } from '@/shared/components/ui/ColorPicker';
@@ -35,7 +35,9 @@ const createCardFormSchema = (t: (key: string) => string) =>
   z.object({
     name: z.string().min(1, t('cards.form.nameRequired')).max(50, t('cards.form.nameMax')),
     barcode: z.string().min(1, t('cards.form.barcodeRequired')),
-    barcodeFormat: barcodeFormatSchema,
+    // Any non-empty string: editing a card stored with a format this app does not know must
+    // still save (Story 18.7). The picker is not here — the format is detected, not chosen.
+    barcodeFormat: z.string().min(1),
     color: cardColorSchema,
     brandId: z.string().optional() // Story 3.3: Optional brand ID
   });
@@ -127,6 +129,11 @@ export const CardForm = ({
 
   const barcodeValue = watch('barcode');
   const barcodeFormat = watch('barcodeFormat');
+  // A stored card may carry a format this app does not draw (Story 18.7): show it verbatim
+  // rather than an empty label from the six-key map.
+  const barcodeFormatLabel = isKnownBarcodeFormat(barcodeFormat)
+    ? barcodeFormatLabels[barcodeFormat]
+    : barcodeFormat;
 
   // Auto-detect the barcode format as the number changes, unless the caller supplied one
   useEffect(() => {
@@ -223,7 +230,7 @@ export const CardForm = ({
       {/* Barcode Format Display - AC5 (Auto-detected). Information, not a control: the
           uppercase label over a plain value is what keeps it from reading as an input. */}
       <FormField label={t('cards.form.barcodeFormatLabel')} testID="format-display">
-        <Text style={styles.formatValue}>{barcodeFormatLabels[barcodeFormat]}</Text>
+        <Text style={styles.formatValue}>{barcodeFormatLabel}</Text>
       </FormField>
 
       {/* Color Picker - AC6 */}

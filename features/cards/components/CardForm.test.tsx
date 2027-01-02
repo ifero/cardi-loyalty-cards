@@ -300,6 +300,32 @@ describe('CardForm', () => {
     });
   });
 
+  describe('Unknown barcode format (Story 18.7)', () => {
+    const unknownFormatValues = {
+      name: 'Future',
+      barcode: '1234',
+      barcodeFormat: 'PDF417',
+      color: 'blue' as const
+    };
+
+    it('shows the stored unknown format verbatim instead of an empty label', () => {
+      renderForm({ defaultValues: unknownFormatValues });
+
+      expect(screen.getByTestId('format-display')).toBeTruthy();
+      expect(screen.getByText('PDF417')).toBeTruthy();
+    });
+
+    it('saves an edited card whose stored format the app does not know', async () => {
+      renderForm({ defaultValues: unknownFormatValues });
+
+      fireEvent.press(screen.getByTestId('save-button'));
+
+      await waitFor(() => {
+        expect(mockOnSubmit).toHaveBeenCalledWith(unknownFormatValues);
+      });
+    });
+  });
+
   describe('Form Submission', () => {
     // Story 22.1, AC2 — "The primary action is always enabled. Pressing it on an incomplete form
     // reveals the field errors; it never sits inert." This test asserted the opposite until then.

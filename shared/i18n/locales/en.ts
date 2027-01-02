@@ -721,7 +721,8 @@ export const en = {
     barcodeRenderer: {
       invalidA11y: 'Invalid barcode',
       loadingA11y: 'Loading barcode',
-      imageA11yLabel: '{{format}} barcode for {{value}}'
+      imageA11yLabel: '{{format}} barcode for {{value}}',
+      unknownFormatHint: 'Update the app to display this code'
     },
     edit: {
       invalidId: 'Invalid card ID',

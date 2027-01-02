@@ -6,8 +6,9 @@ import { cloudLoyaltyCardSchema } from './schemas';
 
 /**
  * Upload the rows the schema accepts. A row it refuses is still reported as an error, but it no
- * longer holds back the rest of its batch: a card imported from a link can carry a barcode format
- * this version does not know (Story 18.5), and that must not stop every other card from syncing.
+ * longer holds back the rest of its batch. Since Story 18.7 an unknown barcode format is accepted
+ * here like any other non-empty format; what this filter still refuses is a genuinely invalid
+ * row (a bad UUID, an unknown colour, an over-long name).
  */
 export const upsertCards = async (cards: CloudCardRow[]): Promise<{ error: string | null }> => {
   const validRows = cards.filter(

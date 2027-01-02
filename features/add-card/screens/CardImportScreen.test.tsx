@@ -269,6 +269,18 @@ describe('CardImportScreen', () => {
       );
     });
 
+    it('saves an unknown barcode format verbatim (Story 18.7)', async () => {
+      renderWithToken(encodeShareToken(payload({ f: 'PDF417' })));
+
+      fireEvent.press(screen.getByTestId('card-import-add'));
+
+      await waitFor(() =>
+        expect(mockAddCardState.addCard).toHaveBeenCalledWith(
+          expect.objectContaining({ barcodeFormat: 'PDF417' })
+        )
+      );
+    });
+
     it('prompts when a card with the same barcode already exists, and saves only on "Add anyway"', async () => {
       mockGetAllCards.mockResolvedValue([{ barcode: '1234567890123' }]);
       renderWithToken(encodeShareToken(payload()));

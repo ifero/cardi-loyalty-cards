@@ -10,10 +10,29 @@
 import * as z from 'zod';
 
 /**
- * Barcode format enum - supported barcode types
- * Matches cross-platform serialization (Swift/Kotlin use same string values)
+ * Barcode format enum - the six formats this app can draw.
+ * Matches cross-platform serialization (Swift/Kotlin use same string values).
+ *
+ * ⚠️ Keep this a LITERAL `z.enum([...])` of single-quoted strings: the Wear catalogue
+ * generator reads it with a regex (`scripts/generate-wear-catalogue.mjs`), `FormatPicker`
+ * offers its `.options`, the catalogue's `defaultFormat` and the legacy-import
+ * normalisation validate against it. It is the KNOWN set, not the stored-card contract —
+ * since Story 18.7 a card may carry any non-empty format string (`loyaltyCardSchema`).
  */
 export const barcodeFormatSchema = z.enum(['CODE128', 'EAN13', 'EAN8', 'QR', 'CODE39', 'UPCA']);
+
+/**
+ * The six barcode formats the app knows how to render (Story 18.7).
+ * Derived from `barcodeFormatSchema` so the enum and this list cannot drift apart.
+ */
+export const KNOWN_BARCODE_FORMATS = barcodeFormatSchema.options;
+
+/**
+ * Whether `value` is one of the formats this app can draw. Guards render sites: a stored
+ * card's format is a validated string, which may be a symbology a newer app introduced.
+ */
+export const isKnownBarcodeFormat = (value: string): value is BarcodeFormat =>
+  (KNOWN_BARCODE_FORMATS as readonly string[]).includes(value);
 
 /**
  * Card color keys - 5-color palette for Virtual Logo system.
@@ -102,8 +121,8 @@ export const loyaltyCardSchema = z.object({
   /** Barcode value/number */
   barcode: z.string(),
 
-  /** Barcode format for rendering */
-  barcodeFormat: barcodeFormatSchema,
+  /** Barcode format for rendering. Any non-empty string: an unknown format is kept verbatim (Story 18.7) */
+  barcodeFormat: z.string().min(1),
 
   /** Reference to brand catalogue entry (null for custom cards) */
   brandId: z.string().nullable(),

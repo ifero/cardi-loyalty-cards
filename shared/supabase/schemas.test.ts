@@ -109,8 +109,11 @@ describe('cloudBarcodeFormatSchema', () => {
     expect(cloudBarcodeFormatSchema.safeParse(format).success).toBe(true);
   });
 
-  it('rejects unknown format', () => {
-    expect(cloudBarcodeFormatSchema.safeParse('PDF417').success).toBe(false);
+  it('accepts an unknown format verbatim (Story 18.7)', () => {
+    const parsed = cloudBarcodeFormatSchema.safeParse('PDF417');
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data).toBe('PDF417');
   });
 
   it('rejects empty string', () => {
@@ -205,8 +208,14 @@ describe('cloudLoyaltyCardSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects card with unknown barcode_format', () => {
+  it('accepts a card with an unknown barcode_format, kept verbatim (Story 18.7)', () => {
     const result = cloudLoyaltyCardSchema.safeParse(validCloudCard({ barcode_format: 'PDF417' }));
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.barcode_format).toBe('PDF417');
+  });
+
+  it('rejects card with an empty barcode_format', () => {
+    const result = cloudLoyaltyCardSchema.safeParse(validCloudCard({ barcode_format: '' }));
     expect(result.success).toBe(false);
   });
 

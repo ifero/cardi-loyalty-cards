@@ -303,6 +303,45 @@ describe('importCards', () => {
     }
   });
 
+  it('keeps an unknown barcode format verbatim and still canonicalises known legacy ones', async () => {
+    const result = await analyzeImportPayload(
+      JSON.stringify({
+        version: '2.0',
+        appVersion: '1.4.0',
+        exportDate: '2026-04-09T10:00:00.000Z',
+        cardCount: 2,
+        cards: [
+          {
+            storeName: 'Future Card',
+            cardNumber: '9999',
+            barcodeFormat: 'PDF417',
+            color: 'blue',
+            createdAt: '2026-04-07T09:00:00.000Z'
+          },
+          {
+            storeName: 'Known Legacy',
+            cardNumber: '8888',
+            barcodeFormat: 'qr_code',
+            color: 'green',
+            createdAt: '2026-04-07T09:00:00.000Z'
+          }
+        ]
+      }),
+      'legacy-formats.json',
+      []
+    );
+
+    expect(result.status).toBe('preview');
+
+    if (result.status === 'preview') {
+      expect(result.preview.importableCards.map((card) => card.barcodeFormat)).toEqual([
+        'PDF417',
+        'QR'
+      ]);
+      expect(result.preview.invalidCount).toBe(0);
+    }
+  });
+
   it('imports analyzed cards and marks sync dirty only when there are new cards', async () => {
     const result = await analyzeImportPayload(
       JSON.stringify({

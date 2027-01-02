@@ -76,7 +76,13 @@ const normalizeBarcodeFormat = (value: string) => {
   }
 
   const parsed = barcodeFormatSchema.safeParse(normalized);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) {
+    return parsed.data;
+  }
+
+  // An unknown format is kept verbatim (Story 18.7): never trim or upper-case it — a newer
+  // app may match on the exact string. A blank one is still not a format.
+  return normalized ? value : null;
 };
 
 const toLegacyCard = (record: z.infer<typeof legacyCardSchema>): LoyaltyCard | null => {
